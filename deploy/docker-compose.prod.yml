@@ -1,37 +1,51 @@
 name: ask-about-me
 
+# api and index share the image and the settings
+x-app: &app
+  build:
+    context: ..
+    dockerfile: deploy/api.Dockerfile
+  image: ask-about-me-api
+  env_file: .env
+  # override the host addresses from .env
+  environment:
+    QDRANT_URL: http://qdrant:6333
+    REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  # mostly the embedding model
+  mem_limit: 1g
+
 services:
-  api:
-    build:
-      context: ..
-      dockerfile: deploy/api.Dockerfile
-    image: ask-about-me-api
-    restart: unless-stopped
-    env_file: ../.env
-    # override the host addresses from .env
-    environment:
-      QDRANT_URL: http://qdrant:6333
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  # runs once per `up`: downloads the model the first time, then rebuilds the index from knowledge/
+  index:
+    <<: *app
+    command: ['sh', '-c', '/opt/venv/bin/python -m ask_api.embeddings && /opt/venv/bin/python -m ask_api.index']
     volumes:
-      - ../models:/ask/models:ro
+      - models:/ask/models
       - ../knowledge:/ask/knowledge:ro
     depends_on:
       qdrant:
-        condition: service_started
+        condition: service_healthy
+
+  api:
+    <<: *app
+    restart: unless-stopped
+    volumes:
+      - models:/ask/models:ro
+    depends_on:
+      index:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       postgres:
         condition: service_healthy
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    # mostly the embedding model
-    mem_limit: 1g
     cpus: 1
     pids_limit: 64
     healthcheck:
@@ -52,6 +66,12 @@ services:
       - no-new-privileges:true
     mem_limit: 384m
     pids_limit: 128
+    healthcheck:
+      # no curl in the image
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf "GET /readyz HTTP/1.0\r\n\r\n" >&3 && grep -q "200 OK" <&3']
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   redis:
     image: redis:8.12-alpine
@@ -93,5 +113,6 @@ services:
       retries: 5
 
 volumes:
+  models:
   qdrant:
   postgres:

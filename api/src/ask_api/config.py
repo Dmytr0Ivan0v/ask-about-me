@@ -26,6 +26,9 @@ class Config:
     knowledge: Path              # not in git
     models: Path
     embedding_model: str
+    collection: str
+    search_sections: int         # sections sent to the model
+    min_score: float
     llm_model: str
     limits: Limits
     journal_days: int
@@ -39,6 +42,9 @@ def load_config(path: Path | None = None) -> Config:
         knowledge=(path.parent / raw['knowledge']).resolve(),
         models=(path.parent / raw['models']).resolve(),
         embedding_model=raw['embedding']['model'],
+        collection=raw['qdrant']['collection'],
+        search_sections=raw['search']['sections'],
+        min_score=raw['search']['min_score'],
         llm_model=raw['llm']['model'],
         limits=Limits(**raw['limits']),
         journal_days=raw['journal']['retention_days'],

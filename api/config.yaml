@@ -5,6 +5,15 @@ models: ../models
 embedding:
   model: intfloat/multilingual-e5-small
 
+qdrant:
+  collection: knowledge
+
+search:
+  sections: 3
+  # e5 scores sit in 0.78-0.83 for anything, on topic or not: this only drops junk,
+  # whether the sections answer the question is up to the LLM
+  min_score: 0.75
+
 llm:
   model: gpt-5.4-nano
 

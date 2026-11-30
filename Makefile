@@ -1,10 +1,15 @@
-DEV = docker compose --env-file .env -f deploy/docker-compose.yml
-PROD = docker compose --env-file .env -f deploy/docker-compose.prod.yml
+DEV = docker compose -f deploy/docker-compose.yml
+PROD = docker compose -f deploy/docker-compose.prod.yml
 
-.PHONY: install infra down api test image prod
+.PHONY: install model infra down api index eval test image prod
 
 install:
 	cd api && uv sync
+
+# ~470 MB into models/; the api container runs as another uid
+model:
+	cd api && uv run python -m ask_api.embeddings
+	chmod -R a+rX models
 
 # qdrant :6340, redis :6390, postgres :5440
 infra:
@@ -14,7 +19,13 @@ down:
 	$(DEV) down
 
 api:
-	cd api && uv run --env-file ../.env uvicorn ask_api.app:app --reload --port 8041
+	cd api && uv run --env-file ../deploy/.env uvicorn ask_api.app:app --reload --port 8041
+
+index:
+	cd api && uv run --env-file ../deploy/.env python -m ask_api.index
+
+eval:
+	cd api && uv run python evals/search.py
 
 test:
 	cd api && uv run pytest
@@ -22,6 +33,6 @@ test:
 image:
 	$(PROD) build
 
-# on the server; needs .env, knowledge/ and models/
+# on the server; needs deploy/.env and knowledge/
 prod:
 	$(PROD) up -d --build

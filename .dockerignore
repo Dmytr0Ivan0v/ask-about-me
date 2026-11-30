@@ -3,5 +3,7 @@
 !deploy/
 
 api/.venv/
+api/evals/
+api/tests/
 api/.pytest_cache/
 **/__pycache__/
