@@ -1,0 +1,21 @@
+# Paths are relative to this file. Secrets and service URLs are in .env.
+knowledge: ../knowledge
+models: ../models
+
+embedding:
+  model: intfloat/multilingual-e5-small
+
+llm:
+  model: gpt-5.4-nano
+
+limits:
+  question_chars: 150
+  questions_per_session: 20
+  session_ttl_minutes: 30
+  history_pairs: 5
+  ip_questions_per_hour: 60
+  guard_strikes: 3
+  daily_budget_usd: 0.15
+
+journal:
+  retention_days: 90

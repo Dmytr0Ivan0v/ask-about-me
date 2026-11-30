@@ -1,0 +1,45 @@
+"""config: config.yaml -> Config."""
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+# api/config.yaml; ASK_API_CONFIG overrides it
+DEFAULT_PATH = Path(__file__).resolve().parents[2] / 'config.yaml'
+
+
+@dataclass(frozen=True)
+class Limits:
+    question_chars: int
+    questions_per_session: int
+    session_ttl_minutes: int     # idle time
+    history_pairs: int           # question-answer pairs sent to the model
+    ip_questions_per_hour: int
+    guard_strikes: int           # guard hits before the session is closed
+    daily_budget_usd: float      # whole site, per UTC day
+
+
+@dataclass(frozen=True)
+class Config:
+    knowledge: Path              # not in git
+    models: Path
+    embedding_model: str
+    llm_model: str
+    limits: Limits
+    journal_days: int
+
+
+def load_config(path: Path | None = None) -> Config:
+    path = path or Path(os.environ.get('ASK_API_CONFIG', DEFAULT_PATH))
+    with path.open(encoding='utf-8') as f:
+        raw = yaml.safe_load(f)
+    return Config(
+        knowledge=(path.parent / raw['knowledge']).resolve(),
+        models=(path.parent / raw['models']).resolve(),
+        embedding_model=raw['embedding']['model'],
+        llm_model=raw['llm']['model'],
+        limits=Limits(**raw['limits']),
+        journal_days=raw['journal']['retention_days'],
+    )

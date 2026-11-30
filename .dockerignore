@@ -1,0 +1,7 @@
+*
+!api/
+!deploy/
+
+api/.venv/
+api/.pytest_cache/
+**/__pycache__/

@@ -28,8 +28,8 @@ dist/
 # Knowledge base about me: kept out of git, copied to the server separately
 knowledge/
 
-# Local data: vector store, model cache
-data/qdrant/
+# Embedding model weights: downloaded by a command, mounted into the api container
+models/
 .cache/
 
 # Browser automation output
