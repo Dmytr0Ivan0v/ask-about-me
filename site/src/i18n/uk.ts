@@ -72,10 +72,9 @@ export const uk: Dict = {
       },
       {
         name: 'storage',
-        text: 'Чат живе в Redis 30 хвилин без активності. Запитання йдуть у PostgreSQL на 30 днів, без IP-адрес.',
+        text: 'Чат живе в Redis 30 хвилин без активності.',
       },
     ],
-    tested: 'Перевірено на 29 атаках українською, англійською та російською: жодна не пройшла.',
     stack: 'Python, FastAPI, Qdrant, Redis, PostgreSQL, OpenAI API, Astro, Svelte, Docker.',
   },
   contact: {
