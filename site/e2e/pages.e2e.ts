@@ -80,3 +80,14 @@ test('the theme switch turns the light theme on and keeps it', async ({ page }) 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(button).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('the note under the chat leads to the contacts, and a contact opens on a click', async ({ page }) => {
+  await mockApi(page, () => answered('Hi.'));
+  await page.goto('/');
+  await page.getByRole('link', { name: 'write to me' }).click();
+  await expect(page).toHaveURL(/#contact$/);
+  const contacts = page.locator('#contact');
+  await contacts.getByRole('button', { name: 'Show' }).first().click();
+  await expect(contacts.locator('a[href^="mailto:"]')).toBeFocused();
+  await expect(contacts.getByRole('button', { name: 'Show' })).toHaveCount(2);
+});

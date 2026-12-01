@@ -14,6 +14,7 @@ export const uk: Dict = {
   },
   nav: {
     how: 'Як це працює',
+    contact: 'Контакти',
     source: 'Код',
   },
   hero: {
@@ -76,6 +77,12 @@ export const uk: Dict = {
     ],
     tested: 'Перевірено на 29 атаках українською, англійською та російською: жодна не пройшла.',
     stack: 'Python, FastAPI, Qdrant, Redis, PostgreSQL, OpenAI API, Astro, Svelte, Docker.',
+  },
+  contact: {
+    title: 'Контакти',
+    lead: 'Маєте вакансію чи проєкт? Давайте обговоримо.',
+    email: 'Пошта',
+    show: 'Показати',
   },
   footer: {
     source: 'Код на GitHub',
