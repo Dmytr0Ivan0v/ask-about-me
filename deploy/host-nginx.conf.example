@@ -1,0 +1,31 @@
+# Host nginx -> web container on 127.0.0.1:8040. Copy to /etc/nginx/sites-available/ask-about-me, link into
+# sites-enabled, then `certbot --nginx -d ask.devspace.pp.ua` adds the 443 server and the redirect.
+# The checkout is assumed at /var/www/pet_projects/ask-about-me.
+
+server {
+    listen 80;
+    server_name ask.devspace.pp.ua;
+
+    # the domain is proxied by Cloudflare: real visitor IPs, and no way in around it
+    include /var/www/pet_projects/ask-about-me/deploy/cloudflare.conf;
+
+    server_tokens off;
+    client_max_body_size 16k;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_connect_timeout 3s;
+
+    location / {
+        proxy_pass http://127.0.0.1:8040;
+        proxy_read_timeout 15s;
+    }
+
+    # the answer streams over SSE; the container passes X-Accel-Buffering: no, so this nginx does not buffer it
+    location = /api/ask {
+        proxy_pass http://127.0.0.1:8040;
+        proxy_read_timeout 60s;
+    }
+}
