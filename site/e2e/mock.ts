@@ -39,8 +39,6 @@ export async function mockApi(page: Page, answer: Answer, history: { question: s
   return api;
 }
 
-export const SOURCES = [{ topic: 'Досвід роботи', heading: 'Місце роботи' }];
-
 export function answered(text: string): ReturnType<Answer> {
-  return { events: [['sources', SOURCES], ...text.split(' ').map((w, i): [string, unknown] => ['delta', (i ? ' ' : '') + w])] };
+  return { events: text.split(' ').map((w, i): [string, unknown] => ['delta', (i ? ' ' : '') + w]) };
 }

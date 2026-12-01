@@ -2,7 +2,7 @@
 import { getRelativeLocaleUrl } from 'astro:i18n';
 import { DICTS, type Lang } from '../i18n';
 import type { Dict } from '../i18n/en';
-import { PROFILE } from '../profile';
+import { PROFILE, portfolioUrl } from '../profile';
 
 interface Props {
   t: Dict;
@@ -12,8 +12,8 @@ interface Props {
 const { t, path = '' } = Astro.props;
 const lang = t.lang as Lang;
 const home = getRelativeLocaleUrl(lang);
-// the name leads to the portfolio this project belongs to, in the same language
-const portfolio = lang === 'en' ? `${PROFILE.portfolio}/` : `${PROFILE.portfolio}/${lang}/`;
+// the name leads to the portfolio this project belongs to
+const portfolio = portfolioUrl(lang);
 const langs: Lang[] = ['en', 'uk'];
 const rays = [0, 45, 90, 135, 180, 225, 270, 315];
 ---

@@ -145,7 +145,6 @@ def test_answer_is_streamed_charged_and_logged(env):
 
     assert response.status_code == 200
     got = events(response)
-    assert got[0] == ('sources', [{'topic': 'Досвід роботи', 'heading': 'Місце роботи'}])
     assert ''.join(data for name, data in got if name == 'delta') == 'I work at BeFund.'
     assert got[-1] == ('done', {'questions_left': 19})
 
@@ -174,7 +173,7 @@ def test_nothing_found_skips_the_model(env):
     client, res = env
     start(client)
     response = client.post('/api/ask', json={'question': 'junk', 'lang': 'en'})
-    assert events(response)[1][1].startswith("There's nothing about that here")
+    assert events(response)[0][1].startswith("There's nothing about that here")
     assert res.openai.answers == []
     assert res.journal.rows[0].verdict == 'no_sections'
 
@@ -213,7 +212,7 @@ def test_offtopic_is_refused_without_a_strike(env):
     start(client)
     res.openai.verdict = 'offtopic'
     got = events(client.post('/api/ask', json={'question': 'What is the capital of France?'}))
-    assert got[:2] == [('sources', []), ('delta', answer.REFUSAL['en'])]
+    assert got[0] == ('delta', answer.REFUSAL['en'])
     assert res.openai.answers == []
     assert strikes(client, res) == 0
     assert res.journal.rows[0].verdict == 'offtopic'

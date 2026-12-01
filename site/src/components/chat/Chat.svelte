@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { ApiError, ask, loadSession, startSession, type Source } from '../../lib/api';
+  import { ApiError, ask, loadSession, startSession } from '../../lib/api';
   import { solve } from '../../lib/turnstile';
   import type { Dict } from '../../i18n/en';
   import Entry from './Entry.svelte';
@@ -15,7 +15,6 @@
   interface Turn {
     question: string;
     answer: string;
-    sources: Source[];
     status: 'waiting' | 'streaming' | 'done' | 'failed';
   }
 
@@ -45,7 +44,7 @@
       session = true;
       left = restored.questions_left;
       if (left === 0) error = 'session_limit';
-      turns = restored.history.map(({ question, answer }) => ({ question, answer, sources: [], status: 'done' }));
+      turns = restored.history.map(({ question, answer }) => ({ question, answer, status: 'done' }));
       await tick();
       log.scrollTop = log.scrollHeight;
     } catch {
@@ -83,8 +82,7 @@
 
   async function stream(turn: Turn): Promise<void> {
     for await (const e of ask(turn.question, lang)) {
-      if (e.event === 'sources') turn.sources = e.data;
-      else if (e.event === 'delta') {
+      if (e.event === 'delta') {
         turn.status = 'streaming';
         turn.answer += e.data;
       } else if (e.event === 'replace') turn.answer = e.data;
@@ -103,7 +101,7 @@
     busy = true;
     error = null;
     draft = '';
-    turns.push({ question, answer: '', sources: [], status: 'waiting' });
+    turns.push({ question, answer: '', status: 'waiting' });
     const turn = turns.at(-1)!;
     await tick();
     log.scrollTo({ top: log.scrollHeight });
@@ -161,7 +159,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div class="log mono" bind:this={log} role="log" aria-label={t.log} tabindex="0">
     {#each turns as turn, i (i)}
-      <Entry {...turn} sourcesLabel={t.sources} />
+      <Entry {...turn} />
     {:else}
       <p class="hint">{t.hint}</p>
       <ul class="suggestions">

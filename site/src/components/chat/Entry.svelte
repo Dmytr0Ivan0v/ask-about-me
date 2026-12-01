@@ -1,16 +1,13 @@
 <script lang="ts">
-  import type { Source } from '../../lib/api';
   import { parts } from '../../lib/text';
 
   interface Props {
     question: string;
     answer: string;
-    sources: Source[];
     status: 'waiting' | 'streaming' | 'done' | 'failed';
-    sourcesLabel: string;
   }
 
-  let { question, answer, sources, status, sourcesLabel }: Props = $props();
+  let { question, answer, status }: Props = $props();
 
   const live = $derived(status === 'waiting' || status === 'streaming');
 </script>
@@ -23,12 +20,6 @@
     {/each}
     {#if live}<span class="cursor" aria-hidden="true"></span>{/if}
   </p>
-  {#if sources.length && status === 'done'}
-    <p class="sources">
-      {sourcesLabel}:
-      <span lang="uk">{sources.map((s) => `${s.topic} / ${s.heading}`).join(' · ')}</span>
-    </p>
-  {/if}
 </div>
 
 <style>
@@ -69,11 +60,5 @@
     50% {
       opacity: 0;
     }
-  }
-
-  .sources {
-    margin-top: 6px;
-    font-size: 12px;
-    color: var(--muted);
   }
 </style>

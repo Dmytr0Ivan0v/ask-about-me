@@ -17,10 +17,9 @@ export const en = {
   hero: {
     kicker: 'RAG assistant',
     lead: 'Ask about my experience, skills and projects, in any language. An AI answers for me, from what I wrote about my work.',
-    notes: [
-      'Answers are written by an AI model and can be wrong. For anything important, write to me.',
-      'Questions and answers are kept for 30 days, without IP addresses.',
-    ],
+    wrong: 'Answers are written by an AI model and can be wrong. For anything important,',
+    contact: 'write to me',
+    kept: 'Questions and answers are kept for 30 days, without IP addresses.',
   },
   chat: {
     label: 'Your question',
@@ -30,7 +29,6 @@ export const en = {
     left: 'questions left',
     log: 'Chat',
     hint: 'try one of these or type your own',
-    sources: 'sources',
     checking: 'Checking that you are not a bot',
     suggestions: [
       'Where do you work now?',
