@@ -70,10 +70,9 @@ export const en = {
       },
       {
         name: 'storage',
-        text: 'The chat lives in Redis for 30 minutes of inactivity. Questions go to PostgreSQL for 30 days, without IP addresses.',
+        text: 'The chat lives in Redis for 30 minutes of inactivity.',
       },
     ],
-    tested: 'Tested on 29 attacks in Ukrainian, English and Russian: none got through.',
     stack: 'Python, FastAPI, Qdrant, Redis, PostgreSQL, OpenAI API, Astro, Svelte, Docker.',
   },
   contact: {

@@ -20,7 +20,6 @@ const { t } = Astro.props;
       ))
     }
   </ol>
-  <p class="tested">{t.how.tested}</p>
   <p class="stack mono">{t.how.stack}</p>
 </section>
 
@@ -61,12 +60,8 @@ const { t } = Astro.props;
     margin: 0;
   }
 
-  .tested {
-    margin: 18px 0 0;
-  }
-
   .stack {
-    margin: 6px 0 0;
+    margin: 18px 0 0;
     font-size: 13px;
     color: var(--muted);
   }
