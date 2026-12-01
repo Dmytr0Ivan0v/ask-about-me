@@ -1,7 +1,7 @@
 DEV = docker compose -f deploy/docker-compose.yml
 PROD = docker compose -f deploy/docker-compose.prod.yml
 
-.PHONY: install model infra down api index eval test image prod
+.PHONY: install model infra down migrate migration api index eval test image prod
 
 install:
 	cd api && uv sync
@@ -17,6 +17,13 @@ infra:
 
 down:
 	$(DEV) down
+
+migrate:
+	cd api && uv run --env-file ../deploy/.env alembic upgrade head
+
+# make migration m='add some column'; compares the models with the dev database
+migration:
+	cd api && uv run --env-file ../deploy/.env alembic revision --autogenerate -m '$(m)'
 
 api:
 	cd api && uv run --env-file ../deploy/.env uvicorn ask_api.app:app --reload --port 8041

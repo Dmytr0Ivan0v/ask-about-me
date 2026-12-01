@@ -1,6 +1,6 @@
 name: ask-about-me
 
-# api and index share the image and the settings
+# api, index and migrate share the image and the settings
 x-app: &app
   build:
     context: ..
@@ -10,8 +10,8 @@ x-app: &app
   # override the host addresses from .env
   environment:
     QDRANT_URL: http://qdrant:6333
-    REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
-    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379/0
+    DATABASE_URL: postgresql://postgres:5432
   read_only: true
   tmpfs:
     - /tmp
@@ -34,6 +34,14 @@ services:
       qdrant:
         condition: service_healthy
 
+  # runs once per `up`: brings the journal tables up to date
+  migrate:
+    <<: *app
+    command: ['/opt/venv/bin/alembic', 'upgrade', 'head']
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     <<: *app
     restart: unless-stopped
@@ -41,6 +49,8 @@ services:
       - models:/ask/models:ro
     depends_on:
       index:
+        condition: service_completed_successfully
+      migrate:
         condition: service_completed_successfully
       redis:
         condition: service_healthy

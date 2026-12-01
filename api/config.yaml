@@ -15,7 +15,15 @@ search:
   min_score: 0.75
 
 llm:
-  model: gpt-5.4-nano
+  model: gpt-6-luna
+  # luna reasons at 'medium' by default; answering from given sections needs none
+  reasoning: none
+  max_output_tokens: 500
+  # USD per 1M tokens
+  price_input: 0.10
+  price_cached: 0.01
+  price_cache_write: 0.125
+  price_output: 0.50
 
 limits:
   question_chars: 150
@@ -27,4 +35,4 @@ limits:
   daily_budget_usd: 0.15
 
 journal:
-  retention_days: 90
+  retention_days: 30

@@ -11,6 +11,22 @@ DEFAULT_PATH = Path(__file__).resolve().parents[2] / 'config.yaml'
 
 
 @dataclass(frozen=True)
+class Llm:
+    model: str
+    reasoning: str
+    max_output_tokens: int
+    price_input: float           # USD per 1M tokens
+    price_cached: float
+    price_cache_write: float
+    price_output: float
+
+    def cost(self, input_tokens: int, cached: int, cache_write: int, output_tokens: int) -> float:
+        fresh = input_tokens - cached - cache_write
+        return (fresh * self.price_input + cached * self.price_cached
+                + cache_write * self.price_cache_write + output_tokens * self.price_output) / 1_000_000
+
+
+@dataclass(frozen=True)
 class Limits:
     question_chars: int
     questions_per_session: int
@@ -29,7 +45,7 @@ class Config:
     collection: str
     search_sections: int         # sections sent to the model
     min_score: float
-    llm_model: str
+    llm: Llm
     limits: Limits
     journal_days: int
 
@@ -45,7 +61,7 @@ def load_config(path: Path | None = None) -> Config:
         collection=raw['qdrant']['collection'],
         search_sections=raw['search']['sections'],
         min_score=raw['search']['min_score'],
-        llm_model=raw['llm']['model'],
+        llm=Llm(**raw['llm']),
         limits=Limits(**raw['limits']),
         journal_days=raw['journal']['retention_days'],
     )
