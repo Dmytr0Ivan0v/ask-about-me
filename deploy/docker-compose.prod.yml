@@ -1,10 +1,7 @@
 name: ask-about-me
 
-# api, index and migrate share the image and the settings
+# api, index and migrate share the image and the settings; only api builds it, three parallel builds of one tag fail
 x-app: &app
-  build:
-    context: ..
-    dockerfile: deploy/api.Dockerfile
   image: ask-about-me-api
   env_file: .env
   # override the host addresses from .env
@@ -67,6 +64,9 @@ services:
 
   api:
     <<: *app
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
     restart: unless-stopped
     volumes:
       - models:/ask/models:ro
