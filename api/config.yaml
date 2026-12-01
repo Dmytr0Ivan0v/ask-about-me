@@ -1,0 +1,43 @@
+# Paths are relative to this file. Secrets and service URLs are in .env.
+knowledge: ../knowledge
+models: ../models
+
+embedding:
+  model: intfloat/multilingual-e5-small
+
+qdrant:
+  collection: knowledge
+
+search:
+  sections: 3
+  # e5 scores sit in 0.78-0.83 for anything, on topic or not: this only drops junk,
+  # whether the sections answer the question is up to the LLM
+  min_score: 0.75
+
+llm:
+  model: gpt-6-luna
+  # luna reasons at 'medium' by default; answering from given sections needs none
+  reasoning: none
+  max_output_tokens: 500
+  # USD per 1M tokens
+  price_input: 0.10
+  price_cached: 0.01
+  price_cache_write: 0.125
+  price_output: 0.50
+
+guard:
+  moderation_model: omni-moderation-latest
+  # verdict and the question rewritten for search; same model as answers
+  triage_max_output_tokens: 200
+
+limits:
+  question_chars: 150
+  questions_per_session: 20
+  session_ttl_minutes: 30
+  history_pairs: 5
+  ip_questions_per_hour: 60
+  guard_strikes: 3
+  daily_budget_usd: 0.15
+
+journal:
+  retention_days: 30

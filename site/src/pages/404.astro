@@ -1,0 +1,27 @@
+---
+import Base from '../layouts/Base.astro';
+import { en } from '../i18n/en';
+import { uk } from '../i18n/uk';
+---
+
+<Base title={`404 · ${en.notFound.title}`} description={en.notFound.text}>
+  <main class="wrap mono">
+    <p class="prompt">cd {'<path>'}</p>
+    <h1>404</h1>
+    <p>{en.notFound.text} <a href="/">{en.notFound.back}</a></p>
+    <p lang="uk">{uk.notFound.text} <a href="/uk/">{uk.notFound.back}</a></p>
+  </main>
+</Base>
+
+<style>
+  main {
+    padding-block: 18vh;
+    color: var(--muted);
+  }
+
+  h1 {
+    margin: 8px 0 16px;
+    font-size: 64px;
+    color: var(--accent);
+  }
+</style>

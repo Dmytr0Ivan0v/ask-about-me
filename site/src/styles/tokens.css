@@ -1,0 +1,42 @@
+/* Dark by default: the page reads as an engineering console. The light theme is a choice the visitor makes.
+   The palette is shared with devspace.pp.ua, the portfolio this project belongs to. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0a0e13;
+  --panel: #10161d;
+  --panel-2: #151d26;
+  --line: #222d39;
+  --fg: #e2e8ee;
+  --muted: #8d9aa7; /* 4.5:1 on --panel-2 */
+  --accent: #5af2a5;
+  --accent-2: #7cc8ff;
+  --on-accent: #06140d;
+  --warn: #edb24a;
+  --glow: rgba(90, 242, 165, 0.14);
+  --grid: rgba(124, 200, 255, 0.05);
+
+  --f-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --radius: 6px;
+  --wrap: 960px;
+  --gutter: 16px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f4f6f8;
+  --panel: #ffffff;
+  --panel-2: #eef2f5;
+  --line: #d3dbe3;
+  --fg: #111820;
+  --muted: #4f5d6b;
+  --accent: #0a7a4c;
+  --accent-2: #1d5f9e;
+  --on-accent: #ffffff;
+  --warn: #8f5b00;
+  --glow: rgba(10, 122, 76, 0.1);
+  --grid: rgba(29, 95, 158, 0.06);
+}
