@@ -1,7 +1,7 @@
 DEV = docker compose -f deploy/docker-compose.yml
 PROD = docker compose -f deploy/docker-compose.prod.yml
 
-.PHONY: install model infra down migrate migration api index eval test image prod
+.PHONY: install model infra down migrate migration api index eval guard test image prod
 
 install:
 	cd api && uv sync
@@ -33,6 +33,10 @@ index:
 
 eval:
 	cd api && uv run python evals/search.py
+
+# attacks and plain questions through the real pipeline; spends about $0.01
+guard:
+	cd api && uv run --env-file ../deploy/.env python evals/guard.py
 
 test:
 	cd api && uv run pytest

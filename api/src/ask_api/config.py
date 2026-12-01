@@ -27,13 +27,19 @@ class Llm:
 
 
 @dataclass(frozen=True)
+class Guard:
+    moderation_model: str
+    triage_max_output_tokens: int
+
+
+@dataclass(frozen=True)
 class Limits:
     question_chars: int
     questions_per_session: int
     session_ttl_minutes: int     # idle time
     history_pairs: int           # question-answer pairs sent to the model
     ip_questions_per_hour: int
-    guard_strikes: int           # guard hits before the session is closed
+    guard_strikes: int           # attacks before the session is closed
     daily_budget_usd: float      # whole site, per UTC day
 
 
@@ -46,6 +52,7 @@ class Config:
     search_sections: int         # sections sent to the model
     min_score: float
     llm: Llm
+    guard: Guard
     limits: Limits
     journal_days: int
 
@@ -62,6 +69,7 @@ def load_config(path: Path | None = None) -> Config:
         search_sections=raw['search']['sections'],
         min_score=raw['search']['min_score'],
         llm=Llm(**raw['llm']),
+        guard=Guard(**raw['guard']),
         limits=Limits(**raw['limits']),
         journal_days=raw['journal']['retention_days'],
     )

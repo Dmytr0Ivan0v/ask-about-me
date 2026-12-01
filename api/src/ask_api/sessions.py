@@ -43,6 +43,10 @@ async def count_question(redis: Redis, sid: str, ttl: int) -> int:
     return count
 
 
+async def strike(redis: Redis, sid: str) -> None:
+    await redis.hincrby(f'session:{sid}', 'strikes', 1)
+
+
 async def remember(redis: Redis, sid: str, question: str, answer: str, pairs: int, ttl: int) -> None:
     key = f'session:{sid}:history'
     async with redis.pipeline() as pipe:

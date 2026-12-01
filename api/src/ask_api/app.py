@@ -17,7 +17,8 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.concurrency import run_in_threadpool
 
-from ask_api import answer, journal, limits, retrieval, sessions, turnstile
+from ask_api import guard, journal, limits, retrieval, sessions, turnstile
+from ask_api.reply import Outcome, reply
 from ask_api.config import Config, load_config
 from ask_api.embeddings import load_encoder
 
@@ -130,7 +131,7 @@ async def admit(body: Question, request: Request, sid: Annotated[str | None, Coo
     # a dependency: inside the stream the 200 is already sent
     res: Resources = request.app.state.res
     lim = res.config.limits
-    question = body.question.strip()
+    question = guard.clean(body.question)
     if not question:
         raise HTTPException(400, 'empty')
     if len(question) > lim.question_chars:
@@ -153,30 +154,28 @@ async def admit(body: Question, request: Request, sid: Annotated[str | None, Coo
 @app.post('/api/ask', response_class=EventSourceResponse)
 async def ask(a: Annotated[Admitted, Depends(admit)]) -> AsyncIterable[ServerSentEvent]:
     res, lim = a.res, a.res.config.limits
-    vector = await run_in_threadpool(res.encoder.query, a.question)
-    hits = await retrieval.search(res.qdrant, res.config.collection, vector,
-                                  res.config.search_sections, res.config.min_score)
-    yield ServerSentEvent(event='sources', data=[{'topic': h.topic, 'heading': h.heading} for h in hits])
+    async for part in reply(res.openai, res.qdrant, res.encoder, res.config, a.question, a.lang, a.session.history):
+        if isinstance(part, list):
+            yield ServerSentEvent(event='sources', data=[{'topic': h.topic, 'heading': h.heading} for h in part])
+        elif isinstance(part, str):
+            yield ServerSentEvent(event='delta', data=part)
+        else:
+            outcome: Outcome = part
+    if outcome.verdict == 'leak':
+        yield ServerSentEvent(event='replace', data=outcome.text)
 
-    text, usage = '', answer.Usage(0, 0, 0, 0)
-    if hits:
-        async for part in answer.stream(res.openai, res.config.llm, a.question, hits, a.session.history):
-            if isinstance(part, answer.Usage):
-                usage = part
-            else:
-                text += part
-                yield ServerSentEvent(event='delta', data=part)
-    else:
-        text = answer.DONT_KNOW[a.lang]
-        yield ServerSentEvent(event='delta', data=text)
-
-    cost = res.config.llm.cost(usage.input_tokens, usage.cached, usage.cache_write, usage.output_tokens)
+    cost = sum(res.config.llm.cost(u.input_tokens, u.cached, u.cache_write, u.output_tokens) for u in outcome.usage)
     await limits.charge(res.redis, cost)
-    await sessions.remember(res.redis, a.session.sid, a.question, text, lim.history_pairs,
-                            lim.session_ttl_minutes * 60)
+    if outcome.strike:
+        await sessions.strike(res.redis, a.session.sid)
+    elif outcome.verdict != 'offtopic':
+        # refused questions stay out of the history the model sees
+        await sessions.remember(res.redis, a.session.sid, a.question, outcome.text, lim.history_pairs,
+                                lim.session_ttl_minutes * 60)
     await journal.write(res.journal, journal.Question(
-        session=journal.session_key(a.session.sid), lang=a.lang, question=a.question, answer=text,
-        top_score=hits[0].score if hits else None, verdict='answered' if hits else 'no_sections',
-        input_tokens=usage.input_tokens, output_tokens=usage.output_tokens, cost_usd=cost,
+        session=journal.session_key(a.session.sid), lang=a.lang, question=a.question,
+        search_query=outcome.query, answer=outcome.text, top_score=outcome.top_score, verdict=outcome.verdict,
+        input_tokens=sum(u.input_tokens for u in outcome.usage),
+        output_tokens=sum(u.output_tokens for u in outcome.usage), cost_usd=cost,
     ))
     yield ServerSentEvent(event='done', data={'questions_left': max(lim.questions_per_session - a.asked, 0)})

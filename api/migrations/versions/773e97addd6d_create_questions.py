@@ -1,7 +1,7 @@
 """create questions
 
 Revision ID: 773e97addd6d
-Revises: 
+Revises:
 Create Date: 2026-12-01 09:11:57.047694
 """
 

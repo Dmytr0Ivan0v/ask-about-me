@@ -22,9 +22,10 @@ class Question(Base):
     session: Mapped[str]                 # see session_key
     lang: Mapped[str]                    # of the interface, not of the question
     question: Mapped[str]
+    search_query: Mapped[str | None]     # the question as triage rewrote it; None if refused before search
     answer: Mapped[str]
     top_score: Mapped[float | None] = mapped_column(REAL)    # None when nothing was found
-    verdict: Mapped[str]                 # 'answered', 'no_sections'
+    verdict: Mapped[str]                 # see reply.Outcome
     input_tokens: Mapped[int]
     output_tokens: Mapped[int]
     cost_usd: Mapped[float] = mapped_column(Numeric(10, 6, asdecimal=False))

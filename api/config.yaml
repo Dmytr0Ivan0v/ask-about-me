@@ -25,6 +25,11 @@ llm:
   price_cache_write: 0.125
   price_output: 0.50
 
+guard:
+  moderation_model: omni-moderation-latest
+  # verdict and the question rewritten for search; same model as answers
+  triage_max_output_tokens: 200
+
 limits:
   question_chars: 150
   questions_per_session: 20
