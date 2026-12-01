@@ -12,6 +12,7 @@ export const en = {
   },
   nav: {
     how: 'How it works',
+    contact: 'Contact',
     source: 'Source',
   },
   hero: {
@@ -74,6 +75,12 @@ export const en = {
     ],
     tested: 'Tested on 29 attacks in Ukrainian, English and Russian: none got through.',
     stack: 'Python, FastAPI, Qdrant, Redis, PostgreSQL, OpenAI API, Astro, Svelte, Docker.',
+  },
+  contact: {
+    title: 'Contact',
+    lead: "Have a role or a project in mind? Let's talk.",
+    email: 'Email',
+    show: 'Show',
   },
   footer: {
     source: 'Source on GitHub',
