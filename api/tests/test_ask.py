@@ -133,6 +133,7 @@ def test_health_and_no_docs(env):
 
 def test_session_needs_turnstile(env):
     client, _ = env
+    assert client.get('/api/session').status_code == 204
     assert client.post('/api/session', json={'turnstile': 'bot'}).status_code == 403
     assert client.post('/api/ask', json={'question': 'Де працюєш?'}).status_code == 401
 

@@ -18,9 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.concurrency import run_in_threadpool
 
 from ask_api import guard, journal, limits, retrieval, sessions, turnstile
-from ask_api.reply import Outcome, reply
 from ask_api.config import Config, load_config
 from ask_api.embeddings import load_encoder
+from ask_api.reply import Outcome, reply
 
 COOKIE = 'sid'
 
@@ -106,12 +106,13 @@ async def new_session(body: NewSession, request: Request, response: Response) ->
     return {'questions_left': res.config.limits.questions_per_session, 'history': []}
 
 
-@app.get('/api/session')
-async def get_session(request: Request, sid: Annotated[str | None, Cookie()] = None) -> dict:
+@app.get('/api/session', response_model=None)
+async def get_session(request: Request, sid: Annotated[str | None, Cookie()] = None) -> dict | Response:
     res: Resources = request.app.state.res
     session = await sessions.load(res.redis, sid) if sid else None
     if not session:
-        raise HTTPException(401, 'no_session')
+        # nothing to restore is the usual first visit, not an error
+        return Response(status_code=204)
     return {
         'questions_left': max(res.config.limits.questions_per_session - session.questions, 0),
         'history': [{'question': q, 'answer': a} for q, a in session.history],

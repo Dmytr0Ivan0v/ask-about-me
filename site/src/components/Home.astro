@@ -1,0 +1,66 @@
+---
+import { TURNSTILE_SITE_KEY } from 'astro:env/client';
+import Base from '../layouts/Base.astro';
+import Header from './Header.astro';
+import How from './How.astro';
+import Footer from './Footer.astro';
+import Chat from './chat/Chat.svelte';
+import { dictFor, type Lang } from '../i18n';
+import { PROFILE } from '../profile';
+
+const t = dictFor(Astro.currentLocale);
+const lang = t.lang as Lang;
+// limits.question_chars in api/config.yaml; the API checks it again
+const MAX_CHARS = 150;
+---
+
+<Base
+  title={`${t.site.title} · ${PROFILE.name[lang]}`}
+  description={t.site.description}
+  alternates={[
+    { lang: 'en', path: '/' },
+    { lang: 'uk', path: '/uk/' },
+    { lang: 'x-default', path: '/' },
+  ]}
+>
+  <Header t={t} />
+  <main>
+    <section class="hero wrap">
+      <p class="eyebrow">{t.hero.kicker}</p>
+      <h1>{t.site.title}</h1>
+      <p class="lead">{t.hero.lead}</p>
+      <Chat client:load t={t.chat} lang={lang} sitekey={TURNSTILE_SITE_KEY} maxChars={MAX_CHARS} />
+      <ul class="notes">
+        {t.hero.notes.map((note) => <li>{note}</li>)}
+      </ul>
+    </section>
+    <How t={t} />
+  </main>
+  <Footer t={t} />
+</Base>
+
+<style>
+  .hero {
+    padding-top: 40px;
+  }
+
+  h1 {
+    margin: 6px 0 10px;
+    font-size: clamp(28px, 5vw, 40px);
+    line-height: 1.15;
+  }
+
+  .lead {
+    max-width: 62ch;
+    margin: 0 0 24px;
+    color: var(--muted);
+  }
+
+  .notes {
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    color: var(--muted);
+  }
+</style>

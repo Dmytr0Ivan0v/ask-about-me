@@ -23,6 +23,29 @@ x-app: &app
   mem_limit: 1g
 
 services:
+  # static pages and /api; only the host nginx reaches it, WEB_PORT for a machine where 8040 is taken
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/site.Dockerfile
+      args:
+        TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?}
+    image: ask-about-me-web
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${WEB_PORT:-8040}:80'
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /run
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 64
+
   # runs once per `up`: downloads the model the first time, then rebuilds the index from knowledge/
   index:
     <<: *app
