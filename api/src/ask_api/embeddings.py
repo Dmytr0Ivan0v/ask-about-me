@@ -36,7 +36,9 @@ class Encoder:
         return next(iter(self.model.embed([self.query_prefix + text]))).tolist()
 
     def passages(self, texts: list[str]) -> list[list[float]]:
-        return [v.tolist() for v in self.model.embed([self.passage_prefix + t for t in texts])]
+        # FastEmbed's default batch of 256 needs more memory than the container has
+        texts = [self.passage_prefix + t for t in texts]
+        return [v.tolist() for v in self.model.embed(texts, batch_size=16)]
 
 
 def load_encoder(name: str, cache: Path, download: bool = False) -> Encoder:

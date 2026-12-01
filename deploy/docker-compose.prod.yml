@@ -16,8 +16,8 @@ x-app: &app
     - no-new-privileges:true
   cap_drop:
     - ALL
-  # mostly the embedding model
-  mem_limit: 1g
+  # the fp32 model holds ~830 MB once loaded and peaks near 930 MB while indexing
+  mem_limit: 1536m
 
 services:
   # static pages and /api; only the host nginx reaches it, WEB_PORT for a machine where 8040 is taken
