@@ -6,3 +6,8 @@ export const PROFILE = {
   portfolio: 'https://devspace.pp.ua',
   source: 'https://github.com/Dmytr0Ivan0v/ask-about-me',
 };
+
+// the portfolio in the same language; its #contact section holds the email and messengers
+export function portfolioUrl(lang: string): string {
+  return lang === 'en' ? `${PROFILE.portfolio}/` : `${PROFILE.portfolio}/${lang}/`;
+}

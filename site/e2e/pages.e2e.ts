@@ -1,6 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { answered, mockApi } from './mock';
+
+// the answer is in and its cursor is gone
+async function finished(page: Page) {
+  await expect(page.locator('.answer').first()).toContainText('BeFund');
+  await expect(page.locator('.cursor')).toHaveCount(0);
+}
 
 for (const path of ['/', '/uk/']) {
   test.describe(path, () => {
@@ -23,7 +29,7 @@ for (const path of ['/', '/uk/']) {
       await page.setViewportSize({ width: 400, height: 850 });
       await page.goto(path);
       await page.locator('.suggestions button').first().click();
-      await expect(page.locator('.sources')).toBeVisible();
+      await finished(page);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
@@ -37,7 +43,7 @@ for (const path of ['/', '/uk/']) {
         for (const step of ['empty', 'answered']) {
           if (step === 'answered') {
             await page.locator('.suggestions button').first().click();
-            await expect(page.locator('.sources')).toBeVisible();
+            await finished(page);
           }
           const { violations } = await new AxeBuilder({ page }).analyze();
           const serious = violations

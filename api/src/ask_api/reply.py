@@ -1,4 +1,4 @@
-"""reply: question and history -> guard verdict, found sections and the answer, part by part."""
+"""reply: question and history -> guard verdict and the answer, part by part."""
 
 import asyncio
 from collections.abc import AsyncIterator
@@ -32,12 +32,11 @@ class Outcome:
 
 async def reply(openai: AsyncOpenAI, qdrant: AsyncQdrantClient, encoder: Encoder, config: Config,
                 question: str, lang: str,
-                history: list[tuple[str, str]]) -> AsyncIterator[list[retrieval.Hit] | str | Outcome]:
-    # yields the found sections once, then answer text parts, then the Outcome;
+                history: list[tuple[str, str]]) -> AsyncIterator[str | Outcome]:
+    # yields answer text parts, then the Outcome;
     # after a 'leak' Outcome the text sent so far must be replaced with Outcome.text
     refusal = answer.REFUSAL[lang]
     if guard.has_markup(question):
-        yield []
         yield refusal
         yield Outcome('markup', refusal, None, None, [])
         return
@@ -49,14 +48,12 @@ async def reply(openai: AsyncOpenAI, qdrant: AsyncQdrantClient, encoder: Encoder
     )
     if flagged or triage.verdict != 'about_me':
         verdict = 'moderation' if flagged else triage.verdict
-        yield []
         yield refusal
         yield Outcome(verdict, refusal, None, None, [triage_usage])
         return
 
     vector = await run_in_threadpool(encoder.query, triage.query)
     hits = await retrieval.search(qdrant, config.collection, vector, config.search_sections, config.min_score)
-    yield hits
     top = hits[0].score if hits else None
     if not hits:
         yield answer.DONT_KNOW[lang]

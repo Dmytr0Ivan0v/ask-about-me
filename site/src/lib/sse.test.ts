@@ -19,8 +19,8 @@ async function all(chunks: string[]) {
 
 describe('messages', () => {
   it('reads events split across chunks', async () => {
-    expect(await all(['event: sources\nda', 'ta: []\n\nevent: delta\n', 'data: "Hi"\n', '\n'])).toEqual([
-      { event: 'sources', data: '[]' },
+    expect(await all(['event: delta\nda', 'ta: "I"\n\nevent: delta\n', 'data: "Hi"\n', '\n'])).toEqual([
+      { event: 'delta', data: '"I"' },
       { event: 'delta', data: '"Hi"' },
     ]);
   });

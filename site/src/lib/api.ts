@@ -1,18 +1,12 @@
 // The assistant API under /api; the session is an httpOnly cookie the browser sends by itself.
 import { messages } from './sse';
 
-export interface Source {
-  topic: string;
-  heading: string;
-}
-
 export interface Session {
   questions_left: number;
   history: { question: string; answer: string }[];
 }
 
 export type AskEvent =
-  | { event: 'sources'; data: Source[] }
   | { event: 'delta'; data: string }
   | { event: 'replace'; data: string } // a leaked answer: the text so far is dropped
   | { event: 'done'; data: { questions_left: number } };

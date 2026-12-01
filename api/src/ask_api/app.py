@@ -156,9 +156,7 @@ async def admit(body: Question, request: Request, sid: Annotated[str | None, Coo
 async def ask(a: Annotated[Admitted, Depends(admit)]) -> AsyncIterable[ServerSentEvent]:
     res, lim = a.res, a.res.config.limits
     async for part in reply(res.openai, res.qdrant, res.encoder, res.config, a.question, a.lang, a.session.history):
-        if isinstance(part, list):
-            yield ServerSentEvent(event='sources', data=[{'topic': h.topic, 'heading': h.heading} for h in part])
-        elif isinstance(part, str):
+        if isinstance(part, str):
             yield ServerSentEvent(event='delta', data=part)
         else:
             outcome: Outcome = part
