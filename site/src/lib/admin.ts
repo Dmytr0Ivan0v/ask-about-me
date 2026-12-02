@@ -58,13 +58,62 @@ export const GROUPS = [
   { name: 'attacks', tone: 'bad', verdicts: ['markup', 'moderation', 'attack', 'leak'] },
 ] as const;
 
+export interface Section {
+  id: number;
+  heading: string;
+  text: string;
+  pieces: number; // lines it is searched by
+  updated_at: string;
+}
+
+export interface Topic {
+  key: string;
+  title: string;
+  sections: Section[];
+}
+
+export interface Version {
+  id: number;
+  section_id: number;
+  topic: string;
+  heading: string;
+  text: string;
+  deleted: boolean;
+  saved_at: string;
+}
+
+export interface Found {
+  hits: { section: string; piece: string; score: number }[];
+  sent: number; // this many best go to the model,
+  min_score: number; // if they score at least this
+}
+
+export interface Draft {
+  id: number | null; // null for a new section
+  topic: string;
+  heading: string;
+  text: string;
+}
+
 export class SignedOut extends Error {}
+
+// 409 for a heading or topic key in use, 422 for a field the API refused
+export class Refused extends Error {
+  constructor(readonly status: number) {
+    super(`refused with ${status}`);
+  }
+}
 
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(`/admin/api/${path}`, { ...init, redirect: 'manual' });
   if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) throw new SignedOut();
+  if (response.status === 409 || response.status === 422) throw new Refused(response.status);
   if (!response.ok) throw new Error(`${init.method ?? 'GET'} ${path}: ${response.status}`);
   return response;
+}
+
+function send(method: string, body: unknown): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
 export async function loadStats(days: number): Promise<Stats> {
@@ -85,6 +134,43 @@ export async function loadConversation(session: string): Promise<Entry[]> {
 
 export async function removeQuestion(id: number): Promise<void> {
   await call(`questions/${id}`, { method: 'DELETE' });
+}
+
+export async function loadKnowledge(): Promise<Topic[]> {
+  return (await call('knowledge')).json();
+}
+
+export async function addTopic(key: string, title: string): Promise<void> {
+  await call('knowledge/topics', send('POST', { key, title }));
+}
+
+export async function retitle(key: string, title: string): Promise<void> {
+  await call(`knowledge/topics/${encodeURIComponent(key)}`, send('PUT', { title }));
+}
+
+// returns the section id, new or the same
+export async function saveSection(draft: Draft): Promise<number> {
+  const body = { topic: draft.topic, heading: draft.heading, text: draft.text };
+  const response =
+    draft.id === null
+      ? await call('knowledge/sections', send('POST', body))
+      : await call(`knowledge/sections/${draft.id}`, send('PUT', body));
+  return ((await response.json()) as { id: number }).id;
+}
+
+export async function removeSection(id: number): Promise<void> {
+  await call(`knowledge/sections/${id}`, { method: 'DELETE' });
+}
+
+export async function loadVersions(section: number | null, deleted = false): Promise<Version[]> {
+  const query = new URLSearchParams();
+  if (section !== null) query.set('section', String(section));
+  if (deleted) query.set('deleted', 'true');
+  return (await call(`knowledge/versions?${query}`)).json();
+}
+
+export async function search(query: string): Promise<Found> {
+  return (await call('search', send('POST', { query }))).json();
 }
 
 export function inGroup(day: DayTotals, verdicts: readonly string[]): number {

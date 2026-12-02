@@ -6,11 +6,11 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from ask_api import app as app_module
-from ask_api import journal, stats
+from ask_api import journal, models, stats
 
 
-def asked(at: str, session='s1', verdict='answered', score=0.81, cost=0.0001) -> journal.Question:
-    return journal.Question(asked_at=datetime.fromisoformat(at), session=session, verdict=verdict,
+def asked(at: str, session='s1', verdict='answered', score=0.81, cost=0.0001) -> models.Question:
+    return models.Question(asked_at=datetime.fromisoformat(at), session=session, verdict=verdict,
                             top_score=score, cost_usd=cost)
 
 
@@ -41,6 +41,22 @@ def test_admin_needs_a_token_from_access(admin, sign):
     assert status(sign(kid='k2')) == 403
 
 
+def test_knowledge_edits_are_checked_before_they_reach_the_base(admin, sign):
+    headers = {'Cf-Access-Jwt-Assertion': sign()}
+
+    def status(path, body):
+        return admin.post(path, json=body, headers=headers).status_code
+
+    def section(heading, text):
+        return status('/admin/api/knowledge/sections', {'topic': 'skills', 'heading': heading, 'text': text})
+
+    # a '#' line would become a heading in the exported markdown
+    assert section('Мова', 'Python.\n## Ще') == 422
+    assert section('Мова\nдруга', 'Python.') == 422
+    assert section('Мова', '   ') == 422
+    assert status('/admin/api/knowledge/topics', {'key': 'My Topic', 'title': 'Тема'}) == 422
+
+
 def test_totals_go_by_utc_day():
     questions = [
         # 01:30 in Kyiv is still the day before in UTC
@@ -66,7 +82,7 @@ def test_roll_up_stores_each_finished_day_once(monkeypatch):
     kept = []
 
     async def days_since(engine, since):
-        return [journal.Day(day=stored)]
+        return [models.Day(day=stored)]
 
     async def asked_since(engine, since):
         return [asked(f'{day}T10:00:00+00:00') for day in (stored, finished, today)]

@@ -1,6 +1,8 @@
+from types import SimpleNamespace
+
 import pytest
 
-from ask_api.knowledge import load_sections, parse
+from ask_api.knowledge import load_sections, parse, render
 
 EXPERIENCE = '''# Досвід роботи
 
@@ -54,3 +56,15 @@ def test_eval_file_is_not_a_section(tmp_path):
     (tmp_path / 'skills.md').write_text('# Навички\n\n## Мова\n\nPython.\n', encoding='utf-8')
     (tmp_path / 'eval.yaml').write_text('uk: []\n', encoding='utf-8')
     assert [s.key for s in load_sections(tmp_path)] == ['skills#Мова']
+
+
+def test_export_reads_back_the_same(tmp_path):
+    source = tmp_path / 'experience.md'
+    source.write_text(EXPERIENCE, encoding='utf-8')
+    sections = parse(source)
+    rows = [SimpleNamespace(heading=s.heading, text=s.text) for s in sections]
+
+    exported = tmp_path / 'out' / 'experience.md'
+    exported.parent.mkdir()
+    exported.write_text(render('Досвід роботи', rows), encoding='utf-8')
+    assert parse(exported) == sections

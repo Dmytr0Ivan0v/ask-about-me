@@ -110,3 +110,71 @@ test('an ended Access session asks for a reload', async ({ page }) => {
   await page.goto('/admin/');
   await expect(page.getByRole('alert')).toContainText('Reload the page to sign in again');
 });
+
+// the knowledge API with one topic; saved bodies are recorded, a heading 'Taken' gets a 409
+async function mockKnowledge(page: Page) {
+  const saved: { method: string; body: unknown }[] = [];
+  const section = { id: 7, heading: 'Мій стек', text: '- Мова: Python.', pieces: 1, updated_at: `${today}T10:00:00Z` };
+  await page.route('/admin/api/knowledge', (route) =>
+    route.fulfill({ json: [{ key: 'skills', title: 'Технічні навички', sections: [section] }] }),
+  );
+  await page.route('/admin/api/knowledge/versions**', (route) => route.fulfill({ json: [] }));
+  await page.route('/admin/api/knowledge/sections**', (route) => {
+    const body = route.request().postDataJSON() as { heading: string };
+    saved.push({ method: route.request().method(), body });
+    if (body.heading === 'Taken') return route.fulfill({ status: 409, json: { detail: 'taken' } });
+    return route.fulfill({ json: { id: 7 } });
+  });
+  await page.route('/admin/api/search', (route) =>
+    route.fulfill({
+      json: {
+        hits: [
+          { section: 'skills#Мій стек', piece: 'Технічні навички. Мій стек\nМова: Python.', score: 0.86 },
+          { section: 'profile#Хто я', piece: 'Профіль. Хто я\nЯ розробник.', score: 0.74 },
+        ],
+        sent: 3,
+        min_score: 0.75,
+      },
+    }),
+  );
+  return saved;
+}
+
+test('a section is edited and saved, and a taken heading is explained', async ({ page }) => {
+  const saved = await mockKnowledge(page);
+  await page.goto('/admin/#knowledge');
+  await page.getByRole('button', { name: /Мій стек/ }).click();
+  const text = page.getByLabel(/Text: in Ukrainian/);
+  await expect(text).toHaveValue('- Мова: Python.');
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+  await text.fill('- Мова: Python, TypeScript.');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  expect(saved[0]).toEqual({
+    method: 'PUT',
+    body: { topic: 'skills', heading: 'Мій стек', text: '- Мова: Python, TypeScript.' },
+  });
+
+  await page.getByLabel('Heading').fill('Taken');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status')).toContainText('has a section with this heading');
+
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+});
+
+test('the search marks what goes to the model and leads to the section', async ({ page }) => {
+  await mockKnowledge(page);
+  await page.goto('/admin/#search');
+  await page.getByLabel('Question').fill('Яка мова?');
+  await page.getByRole('button', { name: 'Search' }).click();
+  const rows = page.locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  // the second one is below min_score: the model would not get it
+  await expect(rows.nth(0)).toContainText('to the model');
+  await expect(rows.nth(1)).not.toContainText('to the model');
+
+  await page.getByRole('link', { name: 'skills#Мій стек' }).click();
+  await expect(page.getByLabel(/Text: in Ukrainian/)).toHaveValue('- Мова: Python.');
+});

@@ -43,7 +43,8 @@ services:
     mem_limit: 128m
     pids_limit: 64
 
-  # runs once per `up`: downloads the model the first time, then rebuilds the index from knowledge/
+  # runs once per `up`: downloads the model the first time, then rebuilds the index from PostgreSQL;
+  # on the very first start it imports knowledge/*.md into the empty base
   index:
     <<: *app
     command: ['sh', '-c', '/opt/venv/bin/python -m ask_api.embeddings && /opt/venv/bin/python -m ask_api.index']
@@ -53,6 +54,8 @@ services:
     depends_on:
       qdrant:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   # runs once per `up`: brings the journal tables up to date
   migrate:

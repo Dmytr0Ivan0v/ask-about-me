@@ -12,6 +12,7 @@ class Hit:
     topic: str
     heading: str
     text: str        # the whole section goes to the model, not the piece that matched
+    piece: str       # the line that matched, for the admin's search
     score: float
 
 
@@ -28,6 +29,7 @@ async def search(client: AsyncQdrantClient, collection: str, vector: list[float]
     hits = []
     for group in result.groups:
         point = group.hits[0]
-        hits.append(Hit(point.payload['section'], point.payload['topic'], point.payload['heading'],
-                        point.payload['text'], point.score))
+        payload = point.payload
+        hits.append(Hit(payload['section'], payload['topic'], payload['heading'], payload['text'], payload['piece'],
+                        point.score))
     return hits
