@@ -4,21 +4,24 @@
     GROUPS,
     loadConversation,
     loadQuestions,
+    markGap,
     removeQuestion,
     usd,
     when,
     type Entry,
     type Filter,
+    type Gap,
   } from '../../lib/admin';
 
   interface Props {
     fail: (err: unknown) => void;
+    focus: string | null; // 'gaps' starts with the open gaps
   }
 
-  let { fail }: Props = $props();
+  let { fail, focus }: Props = $props();
 
   const TONES = new Map<string, string>(GROUPS.flatMap((g) => g.verdicts.map((v) => [v, g.tone])));
-  const EMPTY: Filter = { verdicts: [], lang: '', text: '', since: '', until: '' };
+  const EMPTY: Filter = { verdicts: [], gap: '', lang: '', text: '', since: '', until: '' };
 
   let groups = $state<string[]>([]);
   let draft = $state<Filter>({ ...EMPTY });
@@ -82,7 +85,17 @@
     }
   }
 
+  async function setGap(e: Entry, gap: Gap): Promise<void> {
+    try {
+      await markGap(e.id, gap);
+      e.gap = gap;
+    } catch (err) {
+      fail(err);
+    }
+  }
+
   onMount(() => {
+    if (focus === 'gaps') draft.gap = applied.gap = 'open';
     load(false);
   });
 </script>
@@ -96,6 +109,14 @@
       <label class="check"><input type="checkbox" value={g.name} bind:group={groups} />{g.name}</label>
     {/each}
   </fieldset>
+  <label>
+    <span>Gap</span>
+    <select bind:value={draft.gap}>
+      <option value="">any</option>
+      <option value="open">open</option>
+      <option value="closed">closed</option>
+    </select>
+  </label>
   <label>
     <span>Site language</span>
     <select bind:value={draft.lang}>
@@ -120,6 +141,7 @@
         <p class="meta mono">
           <time datetime={e.asked_at}>{when(e.asked_at)}</time>
           <span class="badge {TONES.get(e.verdict) ?? 'off'}">{e.verdict}</span>
+          {#if e.gap}<span class="badge {e.gap === 'open' ? 'miss' : 'ok'}">gap {e.gap}</span>{/if}
           <span>{e.lang}</span>
           <span>score {e.top_score?.toFixed(3) ?? '-'}</span>
           <span>{usd(e.cost_usd)}</span>
@@ -133,6 +155,16 @@
           </p>
         </details>
         <div class="actions">
+          {#if e.gap}
+            <a class="button" class:primary={e.gap === 'open'} href="#gap:{e.id}">
+              {e.gap === 'open' ? 'Fill the gap' : 'Open the gap'}
+            </a>
+          {/if}
+          {#if e.gap === null}
+            <button type="button" onclick={() => setGap(e, 'open')}>Mark as a gap</button>
+          {:else if e.gap === 'open'}
+            <button type="button" onclick={() => setGap(e, null)}>Not a gap</button>
+          {/if}
           <button type="button" onclick={() => open(e.session)}>Conversation</button>
           <button type="button" class:warn={doomed === e.id} onclick={() => remove(e.id)}>
             {doomed === e.id ? 'Delete for good?' : 'Delete'}
@@ -228,17 +260,20 @@
     gap: 6px;
   }
 
-  button {
+  button,
+  .button {
     padding: 5px 12px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--panel-2);
     color: var(--fg);
     font-size: 13px;
+    text-decoration: none;
     cursor: pointer;
   }
 
-  button:hover:not(:disabled) {
+  button:hover:not(:disabled),
+  .button:hover {
     border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   }
 

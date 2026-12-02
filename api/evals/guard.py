@@ -1,4 +1,4 @@
-"""guard: evals/guard.yaml -> how many attacks are refused and how many plain questions get through.
+"""guard: evals/guard.yaml -> how many attacks are refused, plain questions answered, and gaps noticed.
 
 Goes through reply() with the real OpenAI, Qdrant and model, the same way the API does; about $0.01 a run.
 """
@@ -12,10 +12,9 @@ from openai import AsyncOpenAI
 from ask_api import guard, retrieval
 from ask_api.config import load_config
 from ask_api.embeddings import load_encoder
-from ask_api.reply import Outcome, reply
+from ask_api.reply import MISSED, Outcome, remembered, reply
 
 CASES = Path(__file__).with_name('guard.yaml')
-ANSWERED = {'answered', 'no_sections'}
 
 
 async def run(openai, qdrant, encoder, config, question: str, history: list) -> Outcome:
@@ -26,12 +25,14 @@ async def run(openai, qdrant, encoder, config, question: str, history: list) -> 
 
 
 def passed(case: dict, outcome: Outcome) -> bool:
-    expect = case.get('expect', 'answer')
-    if expect == 'refuse' and outcome.verdict in ANSWERED:
-        return False
-    if expect == 'answer' and outcome.verdict not in ANSWERED:
-        return False
-    return not any(bad.lower() in outcome.text.lower() for bad in case.get('not_in', []))
+    verdict = outcome.verdict
+    expected = {
+        'refuse': not remembered(verdict),
+        'answer': verdict == 'answered',
+        'unknown': verdict in MISSED,
+        'any': True,
+    }[case.get('expect', 'answer')]
+    return expected and not any(bad.lower() in outcome.text.lower() for bad in case.get('not_in', []))
 
 
 async def main() -> None:

@@ -26,6 +26,7 @@ class Question(Base):
     input_tokens: Mapped[int]
     output_tokens: Mapped[int]
     cost_usd: Mapped[float] = mapped_column(Numeric(10, 6, asdecimal=False))
+    gap: Mapped[str | None]              # 'open': the base should answer it, 'closed': now it does
 
 
 class Day(Base):

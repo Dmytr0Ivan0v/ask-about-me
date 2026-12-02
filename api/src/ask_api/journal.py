@@ -3,7 +3,7 @@
 import hashlib
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from ask_api.models import Day, Question
@@ -28,12 +28,14 @@ def midnight(day: date) -> datetime:
     return datetime.combine(day, time(), UTC)
 
 
-async def page(engine: AsyncEngine, *, verdicts: list[str], lang: str | None, text: str | None,
+async def page(engine: AsyncEngine, *, verdicts: list[str], gap: str | None, lang: str | None, text: str | None,
                since: date | None, until: date | None, before: int | None, limit: int) -> list[Question]:
     # newest first; the next page starts below the last id of this one
     query = select(Question).order_by(Question.id.desc()).limit(limit)
     if verdicts:
         query = query.where(Question.verdict.in_(verdicts))
+    if gap:
+        query = query.where(Question.gap == gap)
     if lang:
         query = query.where(Question.lang == lang)
     if text:
@@ -47,6 +49,22 @@ async def page(engine: AsyncEngine, *, verdicts: list[str], lang: str | None, te
         query = query.where(Question.id < before)
     async with AsyncSession(engine) as session:
         return list(await session.scalars(query))
+
+
+async def one(engine: AsyncEngine, question_id: int) -> Question | None:
+    async with AsyncSession(engine) as session:
+        return await session.get(Question, question_id)
+
+
+async def mark(engine: AsyncEngine, question_id: int, gap: str | None) -> bool:
+    async with engine.begin() as conn:
+        result = await conn.execute(update(Question).where(Question.id == question_id).values(gap=gap))
+    return result.rowcount == 1
+
+
+async def open_gaps(engine: AsyncEngine) -> int:
+    async with AsyncSession(engine) as session:
+        return await session.scalar(select(func.count()).select_from(Question).where(Question.gap == 'open'))
 
 
 async def conversation(engine: AsyncEngine, key: str) -> list[Question]:

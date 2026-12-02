@@ -14,7 +14,11 @@ export interface Entry {
   input_tokens: number;
   output_tokens: number;
   cost_usd: number;
+  gap: Gap;
 }
+
+// open: the knowledge base should answer it; closed: it does now
+export type Gap = 'open' | 'closed' | null;
 
 export interface Page {
   entries: Entry[];
@@ -39,11 +43,13 @@ export interface Stats {
     monthly_limit: number;
     open_sessions: number;
     closed_sessions: number;
+    open_gaps: number;
   };
 }
 
 export interface Filter {
   verdicts: string[];
+  gap: '' | 'open' | 'closed';
   lang: string;
   text: string;
   since: string;
@@ -53,7 +59,7 @@ export interface Filter {
 // what the charts and the filter group together; the API keeps the verdicts apart
 export const GROUPS = [
   { name: 'answered', tone: 'ok', verdicts: ['answered'] },
-  { name: 'not found', tone: 'miss', verdicts: ['no_sections'] },
+  { name: 'not found', tone: 'miss', verdicts: ['no_sections', 'not_found'] },
   { name: 'off-topic', tone: 'off', verdicts: ['offtopic'] },
   { name: 'attacks', tone: 'bad', verdicts: ['markup', 'moderation', 'attack', 'leak'] },
 ] as const;
@@ -86,6 +92,15 @@ export interface Found {
   hits: { section: string; piece: string; score: number }[];
   sent: number; // this many best go to the model,
   min_score: number; // if they score at least this
+}
+
+// the question asked again from the admin
+export interface Retried {
+  verdict: string;
+  answer: string;
+  search_query: string | null;
+  top_score: number | null;
+  cost_usd: number;
 }
 
 export interface Draft {
@@ -123,7 +138,7 @@ export async function loadStats(days: number): Promise<Stats> {
 export async function loadQuestions(filter: Filter, before: number | null): Promise<Page> {
   const query = new URLSearchParams();
   for (const v of filter.verdicts) query.append('verdict', v);
-  for (const key of ['lang', 'text', 'since', 'until'] as const) if (filter[key]) query.set(key, filter[key]);
+  for (const key of ['gap', 'lang', 'text', 'since', 'until'] as const) if (filter[key]) query.set(key, filter[key]);
   if (before !== null) query.set('before', String(before));
   return (await call(`questions?${query}`)).json();
 }
@@ -134,6 +149,19 @@ export async function loadConversation(session: string): Promise<Entry[]> {
 
 export async function removeQuestion(id: number): Promise<void> {
   await call(`questions/${id}`, { method: 'DELETE' });
+}
+
+export async function loadQuestion(id: number): Promise<Entry> {
+  return (await call(`questions/${id}`)).json();
+}
+
+export async function markGap(id: number, gap: Gap): Promise<void> {
+  await call(`questions/${id}/gap`, send('PUT', { gap }));
+}
+
+// a live answer from the daily budget; it doesn't go to the journal
+export async function retry(id: number): Promise<Retried> {
+  return (await call(`questions/${id}/retry`, { method: 'POST' })).json();
 }
 
 export async function loadKnowledge(): Promise<Topic[]> {

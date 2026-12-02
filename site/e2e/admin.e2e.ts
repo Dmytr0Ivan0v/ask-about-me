@@ -17,13 +17,14 @@ function entry(id: number, verdict: string, session = 's1') {
     input_tokens: 1500,
     output_tokens: 120,
     cost_usd: 0.00012,
+    gap: verdict === 'not_found' ? 'open' : null,
   };
 }
 
 // the admin API as Cloudflare Access would let it through; deleted ids are recorded
 async function mockAdmin(page: Page) {
   const deleted: string[] = [];
-  const entries = [entry(3, 'answered'), entry(2, 'attack'), entry(1, 'offtopic', 's0')];
+  const entries = [entry(4, 'not_found'), entry(3, 'answered'), entry(2, 'attack'), entry(1, 'offtopic', 's0')];
   await page.route('/admin/api/stats*', (route) =>
     route.fulfill({
       json: {
@@ -47,6 +48,7 @@ async function mockAdmin(page: Page) {
           monthly_limit: 5,
           open_sessions: 1,
           closed_sessions: 0,
+          open_gaps: 1,
         },
       },
     }),
@@ -56,8 +58,11 @@ async function mockAdmin(page: Page) {
       deleted.push(route.request().url().split('/').at(-1) ?? '');
       return route.fulfill({ status: 204 });
     }
-    const verdicts = new URL(route.request().url()).searchParams.getAll('verdict');
-    const found = verdicts.length ? entries.filter((e) => verdicts.includes(e.verdict)) : entries;
+    const query = new URL(route.request().url()).searchParams;
+    const verdicts = query.getAll('verdict');
+    const found = entries.filter(
+      (e) => (!verdicts.length || verdicts.includes(e.verdict)) && (!query.get('gap') || e.gap === query.get('gap')),
+    );
     return route.fulfill({ json: { entries: found, next: null } });
   });
   await page.route('/admin/api/sessions/s1', (route) =>
@@ -85,7 +90,7 @@ test('the overview opens without console errors and passes axe', async ({ page }
 test('the journal filters, shows a conversation and deletes after a second click', async ({ page }) => {
   const deleted = await mockAdmin(page);
   await page.goto('/admin/#journal');
-  await expect(page.locator('.entries li')).toHaveCount(3);
+  await expect(page.locator('.entries li')).toHaveCount(4);
 
   await page.getByLabel('attacks').check();
   await page.getByRole('button', { name: 'Apply' }).click();
@@ -175,6 +180,51 @@ test('the search marks what goes to the model and leads to the section', async (
   await expect(rows.nth(0)).toContainText('to the model');
   await expect(rows.nth(1)).not.toContainText('to the model');
 
-  await page.getByRole('link', { name: 'skills#Мій стек' }).click();
+  await page.getByRole('button', { name: 'skills#Мій стек' }).click();
   await expect(page.getByLabel(/Text: in Ukrainian/)).toHaveValue('- Мова: Python.');
+});
+
+test('a gap is filled from the journal: the search runs again after a save, then the question is asked again', async ({
+  page,
+}) => {
+  await mockAdmin(page);
+  await mockKnowledge(page);
+  const marked: unknown[] = [];
+  await page.route('/admin/api/questions/4**', (route) => {
+    const url = route.request().url();
+    if (url.endsWith('/gap')) {
+      marked.push(route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
+    if (url.endsWith('/retry')) {
+      const json = { verdict: 'answered', answer: 'I know Python.', search_query: 'Питання 4', top_score: 0.86 };
+      return route.fulfill({ json: { ...json, cost_usd: 0.0003 } });
+    }
+    return route.fulfill({ json: entry(4, 'not_found') });
+  });
+  let searches = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/admin/api/search')) searches += 1;
+  });
+
+  await page.goto('/admin/#journal:gaps');
+  await expect(page.locator('.entries li')).toHaveCount(1);
+  await page.getByRole('link', { name: 'Fill the gap' }).click();
+
+  const gap = page.locator('.gap');
+  await expect(gap).toContainText('Question 4');
+  await expect(gap.locator('tbody tr')).toHaveCount(2);
+  await gap.getByRole('button', { name: 'skills#Мій стек' }).click();
+  await page.getByLabel(/Text: in Ukrainian/).fill('- Мова: Python, Rust.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => searches).toBe(2);
+
+  await gap.getByRole('button', { name: 'Ask again' }).click();
+  await expect(gap.getByRole('status')).toContainText('I know Python.');
+  await gap.getByRole('button', { name: 'Close the gap' }).click();
+  await expect(gap).toContainText('gap closed');
+  expect(marked).toEqual([{ gap: 'closed' }]);
+
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
 });

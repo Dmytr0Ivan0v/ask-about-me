@@ -1,5 +1,6 @@
 <script lang="ts">
   import { search, type Found } from '../../lib/admin';
+  import Hits from './Hits.svelte';
 
   interface Props {
     fail: (err: unknown) => void;
@@ -23,9 +24,8 @@
     }
   }
 
-  // the first `sent` sections above min_score are what the model would get
-  function sent(i: number, score: number): boolean {
-    return found !== null && i < found.sent && score >= found.min_score;
+  function pick(section: string): void {
+    location.hash = `knowledge:${encodeURIComponent(section)}`;
   }
 </script>
 
@@ -41,22 +41,7 @@
 </form>
 
 {#if found}
-  <table>
-    <thead>
-      <tr><th>#</th><th>score</th><th>section</th><th>the line that matched</th><th></th></tr>
-    </thead>
-    <tbody>
-      {#each found.hits as h, i (h.section)}
-        <tr class:sent={sent(i, h.score)}>
-          <td class="mono">{i + 1}</td>
-          <td class="mono">{h.score.toFixed(3)}</td>
-          <td><a href="#knowledge:{encodeURIComponent(h.section)}">{h.section}</a></td>
-          <td class="piece">{h.piece.split('\n').at(-1)}</td>
-          <td class="mono">{sent(i, h.score) ? 'to the model' : ''}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
+  <Hits {found} {pick} />
 {/if}
 
 <style>
@@ -101,38 +86,5 @@
 
   button:disabled {
     opacity: 0.6;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    border: 1px solid var(--line);
-    background: var(--panel);
-    font-size: 13px;
-  }
-
-  th,
-  td {
-    padding: 7px 10px;
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-    vertical-align: top;
-  }
-
-  th {
-    font-weight: 500;
-    color: var(--muted);
-  }
-
-  tr.sent td:first-child {
-    box-shadow: inset 3px 0 0 var(--accent);
-  }
-
-  tr.sent td:last-child {
-    color: var(--accent);
-  }
-
-  .piece {
-    overflow-wrap: anywhere;
   }
 </style>
