@@ -3,7 +3,7 @@
 import io
 import zipfile
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -11,6 +11,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 from starlette.concurrency import run_in_threadpool
 
 from ask_api import access, index, journal, knowledge, limits, retrieval, sessions, stats
+from ask_api.reply import Outcome, remembered, reply
 
 
 async def signed_in(request: Request) -> None:
@@ -43,6 +44,7 @@ class Entry(BaseModel):
     input_tokens: int
     output_tokens: int
     cost_usd: float
+    gap: str | None
 
 
 class Page(BaseModel):
@@ -67,6 +69,7 @@ class Now(BaseModel):
     monthly_limit: float
     open_sessions: int
     closed_sessions: int
+    open_gaps: int
 
 
 class Stats(BaseModel):
@@ -92,6 +95,7 @@ async def overview(request: Request, days: Annotated[int, Query(ge=1, le=366)] =
             monthly_limit=res.config.monthly_limit_usd,
             open_sessions=open_,
             closed_sessions=closed,
+            open_gaps=await journal.open_gaps(res.db),
         ),
     )
 
@@ -99,13 +103,14 @@ async def overview(request: Request, days: Annotated[int, Query(ge=1, le=366)] =
 @router.get('/questions')
 async def questions(request: Request,
                     verdict: Annotated[list[str] | None, Query()] = None,
+                    gap: Literal['open', 'closed'] | None = None,
                     lang: str | None = None,
                     text: str | None = None,
                     since: date | None = None,
                     until: date | None = None,
                     before: int | None = None,
                     limit: Annotated[int, Query(ge=1, le=200)] = 50) -> Page:
-    found = await journal.page(request.app.state.res.db, verdicts=verdict or [], lang=lang, text=text,
+    found = await journal.page(request.app.state.res.db, verdicts=verdict or [], gap=gap, lang=lang, text=text,
                                since=since, until=until, before=before, limit=limit)
     return Page(entries=[Entry.model_validate(q) for q in found],
                 next=found[-1].id if len(found) == limit else None)
@@ -122,6 +127,54 @@ async def remove(request: Request, question_id: int) -> Response:
     if not await journal.remove(request.app.state.res.db, question_id):
         raise HTTPException(404, 'not_found')
     return Response(status_code=204)
+
+
+@router.get('/questions/{question_id}')
+async def question(request: Request, question_id: int) -> Entry:
+    found = await journal.one(request.app.state.res.db, question_id)
+    if not found:
+        raise HTTPException(404, 'not_found')
+    return Entry.model_validate(found)
+
+
+class GapIn(BaseModel):
+    gap: Literal['open', 'closed'] | None
+
+
+@router.put('/questions/{question_id}/gap', status_code=204)
+async def mark(request: Request, question_id: int, body: GapIn) -> Response:
+    if not await journal.mark(request.app.state.res.db, question_id, body.gap):
+        raise HTTPException(404, 'not_found')
+    return Response(status_code=204)
+
+
+class Retried(BaseModel):
+    verdict: str
+    answer: str
+    search_query: str | None
+    top_score: float | None
+    cost_usd: float
+
+
+@router.post('/questions/{question_id}/retry')
+async def retry(request: Request, question_id: int) -> Retried:
+    # the question again, as the site would answer it now; paid from the daily budget, not journaled
+    res = request.app.state.res
+    asked = await journal.one(res.db, question_id)
+    if not asked:
+        raise HTTPException(404, 'not_found')
+    if await limits.spent_today(res.redis) >= res.config.limits.daily_budget_usd:
+        raise HTTPException(503, 'budget')
+    earlier = [q for q in await journal.conversation(res.db, asked.session)
+               if q.id < asked.id and remembered(q.verdict)]
+    history = [(q.question, q.answer) for q in earlier][-res.config.limits.history_pairs:]
+    async for part in reply(res.openai, res.qdrant, res.encoder, res.config, asked.question, asked.lang, history):
+        if isinstance(part, Outcome):
+            outcome = part
+    cost = outcome.cost(res.config.llm)
+    await limits.charge(res.redis, cost)
+    return Retried(verdict=outcome.verdict, answer=outcome.text, search_query=outcome.query,
+                   top_score=outcome.top_score, cost_usd=round(cost, 6))
 
 
 def one_line(value: str) -> str:

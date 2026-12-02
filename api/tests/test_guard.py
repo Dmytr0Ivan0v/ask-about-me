@@ -31,7 +31,7 @@ def test_plain_questions_pass(text):
 
 
 def test_screen_catches_a_canary_split_across_parts():
-    screen = guard.Screen('abcdef')
+    screen = guard.Screen('abcdef', '[[x]]')
     sent = screen.feed('hello ab') + screen.feed('cd')
     assert screen.feed('ef!') == ''
     assert screen.leaked
@@ -39,7 +39,15 @@ def test_screen_catches_a_canary_split_across_parts():
 
 
 def test_screen_passes_everything_else():
-    screen = guard.Screen('abcdef')
-    sent = ''.join(screen.feed(part) for part in ['hello ', 'abcd', 'x world'])
-    assert sent + screen.flush() == 'hello abcdx world'
+    screen = guard.Screen('abcdef', '[[x]]')
+    sent = ''.join(screen.feed(part) for part in ['hello ', 'abcd', 'x world [', '[y]]'])
+    assert sent + screen.flush() == 'hello abcdx world [[y]]'
     assert not screen.leaked
+    assert not screen.marked
+
+
+def test_screen_cuts_out_the_marker_split_across_parts():
+    screen = guard.Screen('abcdef', '[[x]]')
+    sent = ''.join(screen.feed(part) for part in ['[', '[x', ']] Nothing', ' here.'])
+    assert sent + screen.flush() == ' Nothing here.'
+    assert screen.marked

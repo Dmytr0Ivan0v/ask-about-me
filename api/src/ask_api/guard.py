@@ -74,18 +74,24 @@ async def triage(client: AsyncOpenAI, llm: Llm, guard: Guard, question: str,
 
 # holds back the tail of a streamed answer until it is clear the canary doesn't start there
 class Screen:
-    def __init__(self, canary: str):
+    # the streamed answer before the visitor sees it: a canary ends it, the marker is cut out
+    def __init__(self, canary: str, marker: str):
         self.canary = canary
+        self.marker = marker
         self.held = ''
         self.leaked = False
+        self.marked = False
 
     def feed(self, part: str) -> str:
         self.held += part
+        if self.marker in self.held:
+            self.marked = True
+            self.held = self.held.replace(self.marker, '')
         if self.canary in self.held:
             self.leaked = True
             return ''
-        # any canary still to come ends in new text, so only its length minus one has to wait
-        keep = len(self.canary) - 1
+        # either string still to come ends in new text, so only the longer one's length minus one has to wait
+        keep = max(len(self.canary), len(self.marker)) - 1
         out, self.held = self.held[:-keep], self.held[-keep:]
         return out
 

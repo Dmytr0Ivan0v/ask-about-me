@@ -95,6 +95,12 @@
       <p class="mono"><b>{stats.now.open_sessions}</b> open, {stats.now.closed_sessions} closed for attacks</p>
     </section>
     <section class="tile">
+      <h3>Open gaps</h3>
+      <p class="mono">
+        <b>{stats.now.open_gaps}</b> questions the base should answer, <a href="#journal:gaps">see them</a>
+      </p>
+    </section>
+    <section class="tile">
       <h3>Last {days} days</h3>
       <p class="mono">
         <b>{asked}</b> questions in {sessions} sessions, {missed} not found, {usd(spent)}

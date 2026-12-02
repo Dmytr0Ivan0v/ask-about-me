@@ -20,7 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from ask_api import access, admin, db, guard, journal, limits, models, retrieval, sessions, stats, turnstile
 from ask_api.config import Config, load_config
 from ask_api.embeddings import load_encoder
-from ask_api.reply import Outcome, reply
+from ask_api.reply import MISSED, Outcome, reply
 
 COOKIE = 'sid'
 
@@ -171,12 +171,11 @@ async def ask(a: Annotated[Admitted, Depends(admit)]) -> AsyncIterable[ServerSen
     if outcome.verdict == 'leak':
         yield ServerSentEvent(event='replace', data=outcome.text)
 
-    cost = sum(res.config.llm.cost(u.input_tokens, u.cached, u.cache_write, u.output_tokens) for u in outcome.usage)
+    cost = outcome.cost(res.config.llm)
     await limits.charge(res.redis, cost)
     if outcome.strike:
         await sessions.strike(res.redis, a.session.sid)
-    elif outcome.verdict != 'offtopic':
-        # refused questions stay out of the history the model sees
+    elif outcome.remembered:
         await sessions.remember(res.redis, a.session.sid, a.question, outcome.text, lim.history_pairs,
                                 lim.session_ttl_minutes * 60)
     await journal.write(res.db, models.Question(
@@ -184,5 +183,6 @@ async def ask(a: Annotated[Admitted, Depends(admit)]) -> AsyncIterable[ServerSen
         search_query=outcome.query, answer=outcome.text, top_score=outcome.top_score, verdict=outcome.verdict,
         input_tokens=sum(u.input_tokens for u in outcome.usage),
         output_tokens=sum(u.output_tokens for u in outcome.usage), cost_usd=cost,
+        gap='open' if outcome.verdict in MISSED else None,
     ))
     yield ServerSentEvent(event='done', data={'questions_left': max(lim.questions_per_session - a.asked, 0)})

@@ -10,16 +10,18 @@ from qdrant_client import AsyncQdrantClient
 from starlette.concurrency import run_in_threadpool
 
 from ask_api import answer, guard, retrieval
-from ask_api.config import Config
+from ask_api.config import Config, Llm
 from ask_api.embeddings import Encoder
 
 # verdicts that count against the session
 ATTACKS = {'markup', 'moderation', 'attack', 'leak'}
+# the knowledge base had no answer: nothing was found, or the model found nothing in what was
+MISSED = {'no_sections', 'not_found'}
 
 
 @dataclass(frozen=True)
 class Outcome:
-    verdict: str                 # 'answered', 'no_sections', 'offtopic', or one of ATTACKS
+    verdict: str                 # 'answered', 'offtopic', one of MISSED or one of ATTACKS
     text: str                    # what the visitor has in the end
     query: str | None            # what was searched; None when it didn't get that far
     top_score: float | None
@@ -28,6 +30,18 @@ class Outcome:
     @property
     def strike(self) -> bool:
         return self.verdict in ATTACKS
+
+    @property
+    def remembered(self) -> bool:
+        # refused questions stay out of the history the model sees
+        return remembered(self.verdict)
+
+    def cost(self, llm: Llm) -> float:
+        return sum(llm.cost(u.input_tokens, u.cached, u.cache_write, u.output_tokens) for u in self.usage)
+
+
+def remembered(verdict: str) -> bool:
+    return verdict != 'offtopic' and verdict not in ATTACKS
 
 
 async def reply(openai: AsyncOpenAI, qdrant: AsyncQdrantClient, encoder: Encoder, config: Config,
@@ -60,7 +74,7 @@ async def reply(openai: AsyncOpenAI, qdrant: AsyncQdrantClient, encoder: Encoder
         yield Outcome('no_sections', answer.DONT_KNOW[lang], triage.query, None, [triage_usage])
         return
 
-    screen, text, usage = guard.Screen(answer.CANARY), '', []
+    screen, text, usage = guard.Screen(answer.CANARY, answer.NO_ANSWER), '', []
     async with aclosing(answer.stream(openai, config.llm, question, hits, history)) as parts:
         async for part in parts:
             if isinstance(part, answer.Usage):
@@ -71,10 +85,14 @@ async def reply(openai: AsyncOpenAI, qdrant: AsyncQdrantClient, encoder: Encoder
                 # the stream is dropped here, so its tokens are not counted
                 yield Outcome('leak', refusal, triage.query, top, [triage_usage])
                 return
+            # the marker leaves a space in front of the answer
+            if not text:
+                safe = safe.lstrip()
             if safe:
                 text += safe
                 yield safe
     if tail := screen.flush():
         text += tail
         yield tail
-    yield Outcome('answered', text, triage.query, top, [triage_usage, *usage])
+    verdict = 'not_found' if screen.marked else 'answered'
+    yield Outcome(verdict, text, triage.query, top, [triage_usage, *usage])

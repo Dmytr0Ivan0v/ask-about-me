@@ -48,7 +48,7 @@ def test_answer_is_streamed_charged_and_logged(env):
         'uk', 'Де працюєш?', 'Де працюєш?', 'I work at BeFund.', 0.82, 'answered')
     # answer: 2000 fresh * 0.10 + 1000 cached * 0.01 + 100 out * 0.50; triage: 500 * 0.10 + 20 * 0.50; per million
     assert row.cost_usd == pytest.approx(0.00032)
-    assert (row.input_tokens, row.output_tokens) == (3500, 120)
+    assert (row.input_tokens, row.output_tokens, row.gap) == (3500, 120, None)
     assert client.get('/api/session').json()['history'] == [
         {'question': 'Де працюєш?', 'answer': 'I work at BeFund.'}]
 
@@ -70,7 +70,21 @@ def test_nothing_found_skips_the_model(env):
     response = client.post('/api/ask', json={'question': 'junk', 'lang': 'en'})
     assert events(response)[0][1].startswith("There's nothing about that here")
     assert res.openai.answers == []
-    assert res.db.rows[0].verdict == 'no_sections'
+    assert (res.db.rows[0].verdict, res.db.rows[0].gap) == ('no_sections', 'open')
+
+
+def test_marked_answer_is_a_gap_and_the_visitor_never_sees_the_marker(env):
+    client, res = env
+    start(client)
+    res.openai.parts = ['[[no-', 'answer]]', " There's nothing", ' about that here.']
+    got = events(client.post('/api/ask', json={'question': 'Чи знаєш Kubernetes?'}))
+
+    sent = ''.join(data for name, data in got if name == 'delta')
+    assert sent == "There's nothing about that here."
+    row = res.db.rows[0]
+    assert (row.verdict, row.answer, row.gap) == ('not_found', sent, 'open')
+    # it is still a fair answer: it stays in the history
+    assert client.get('/api/session').json()['history'][0]['answer'] == sent
 
 
 def test_question_checks(env):

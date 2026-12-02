@@ -13,13 +13,15 @@
     type Topic,
     type Version,
   } from '../../lib/admin';
+  import Gap from './Gap.svelte';
 
   interface Props {
     fail: (err: unknown) => void;
     focus: string | null; // a section key from the search tab
+    gap: number | null; // a question from the journal to fill the base for
   }
 
-  let { fail, focus }: Props = $props();
+  let { fail, focus, gap }: Props = $props();
 
   let topics = $state<Topic[]>([]);
   let draft = $state<Draft | null>(null);
@@ -31,6 +33,7 @@
   let doomed = $state(false);
   let topicForm = $state<{ key: string; title: string } | null>(null);
   let titling = $state<{ key: string; title: string } | null>(null);
+  let saved = $state(0);
 
   const dirty = $derived(
     draft !== null &&
@@ -71,6 +74,13 @@
     }
   }
 
+  async function openKey(key: string | null): Promise<void> {
+    for (const t of topics) {
+      const s = t.sections.find((s) => `${t.key}#${s.heading}` === key);
+      if (s) await open(s.id);
+    }
+  }
+
   function blank(topic: string, heading = '', text = ''): void {
     if (dirty) {
       notice = 'Save or discard the changes first.';
@@ -100,6 +110,7 @@
       await refresh();
       draft = null;
       await open(id);
+      saved += 1;
       notice = 'Saved. The search uses it now.';
     }, SECTION_REFUSED);
   }
@@ -115,6 +126,7 @@
       draft = base = null;
       history = [];
       await refresh();
+      saved += 1;
       notice = 'Deleted. It is in the list of deleted sections if you need it back.';
     });
   }
@@ -152,9 +164,7 @@
   onMount(async () => {
     try {
       await refresh();
-      const found = topics.flatMap((t) => t.sections.map((s) => ({ key: `${t.key}#${s.heading}`, id: s.id })));
-      const target = found.find((s) => s.key === focus);
-      if (target) await open(target.id);
+      await openKey(focus);
     } catch (err) {
       fail(err);
     }
@@ -168,6 +178,10 @@
     <a class="button" href="/admin/api/knowledge/export" download>Export .md</a>
   </div>
 </div>
+
+{#if gap !== null}
+  <Gap id={gap} {saved} {fail} pick={openKey} />
+{/if}
 
 {#if topicForm}
   <form class="inline" onsubmit={createTopic}>

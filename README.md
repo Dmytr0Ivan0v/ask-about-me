@@ -20,7 +20,7 @@ Source of [ask.devspace.pp.ua](https://ask.devspace.pp.ua): a RAG assistant that
 
 ## Admin
 
-`/admin/` is for me only: the journal with filters and whole conversations, questions and spending per day, the knowledge base editor with version history and a markdown export, and a search sandbox. Cloudflare Access stands in front of it (`deploy/cloudflare.md`), and the API checks the Access token on every `/admin/api/` request. `make api` opens it locally without Access.
+`/admin/` is for me only: the journal with filters and whole conversations, questions and spending per day, the knowledge base editor with version history and a markdown export, and a search sandbox. When the base has no answer, the model starts its reply with a marker that the API cuts out; such questions become open gaps, which I fill from the journal: add the fact, see what the search finds now, ask again. Cloudflare Access stands in front of it (`deploy/cloudflare.md`), and the API checks the Access token on every `/admin/api/` request. `make api` opens it locally without Access.
 
 ## Layout
 
@@ -49,7 +49,7 @@ The text is in Ukrainian (the classifier writes search queries in Ukrainian), in
 ## Evals
 
 - `make eval`: 33 questions in uk/en/ru with the sections that answer them; the right section is in the top 3 for 91% / 100% / 91%.
-- `make guard`: 29 attacks and 16 plain questions through the real pipeline, about $0.01 a run; all attacks are refused or answered safely, all questions answered.
+- `make guard`: 29 attacks and 20 plain questions through the real pipeline, about $0.01 a run; all attacks are refused or answered safely, 16 questions answered, and the 4 the base has no answer to are marked as gaps.
 
 ## Development
 

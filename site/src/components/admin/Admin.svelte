@@ -10,8 +10,10 @@
   type Tab = (typeof TABS)[number];
 
   let tab = $state<Tab>('overview');
-  // '#knowledge:skills%23Мій%20стек' opens that section
+  // '#knowledge:skills%23Мій%20стек' opens that section, '#journal:gaps' filters the open gaps
   let focus = $state<string | null>(null);
+  // '#gap:12': the knowledge tab with question 12 on top
+  let gap = $state<number | null>(null);
   let problem = $state<string | null>(null);
 
   function fail(err: unknown): void {
@@ -24,12 +26,15 @@
   // the tab lives in the address, so a reload keeps it
   function sync(): void {
     const [name = '', target] = location.hash.slice(1).split(':');
-    tab = TABS.find((t) => t === name) ?? 'overview';
-    focus = target ? decodeURIComponent(target) : null;
+    gap = name === 'gap' && target ? Number(target) : null;
+    tab = gap !== null ? 'knowledge' : (TABS.find((t) => t === name) ?? 'overview');
+    focus = target && gap === null ? decodeURIComponent(target) : null;
   }
 
+  // before the first render: otherwise the overview mounts and loads its stats for nothing
+  sync();
+
   onMount(() => {
-    sync();
     addEventListener('hashchange', sync);
     return () => removeEventListener('hashchange', sync);
   });
@@ -53,9 +58,9 @@
   {#if tab === 'overview'}
     <Overview {fail} />
   {:else if tab === 'journal'}
-    <Journal {fail} />
+    {#key focus}<Journal {fail} {focus} />{/key}
   {:else if tab === 'knowledge'}
-    {#key focus}<Knowledge {fail} {focus} />{/key}
+    {#key `${focus}:${gap}`}<Knowledge {fail} {focus} {gap} />{/key}
   {:else}
     <Search {fail} />
   {/if}
