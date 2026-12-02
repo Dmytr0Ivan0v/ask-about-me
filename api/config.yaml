@@ -41,3 +41,7 @@ limits:
 
 journal:
   retention_days: 30
+
+admin:
+  # the hard limit set in the OpenAI project; the API doesn't enforce it, the admin shows spending against it
+  openai_monthly_limit_usd: 5

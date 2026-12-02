@@ -54,3 +54,16 @@ async def remember(redis: Redis, sid: str, question: str, answer: str, pairs: in
         pipe.ltrim(key, -pairs, -1)
         pipe.expire(key, ttl)
         await pipe.execute()
+
+
+async def census(redis: Redis, strikes: int) -> tuple[int, int]:
+    # open and closed sessions; a few dozen keys at most, so a scan is fine
+    open_, closed = 0, 0
+    async for key in redis.scan_iter(match='session:*', count=500):
+        if key.endswith(':history'):
+            continue
+        if int(await redis.hget(key, 'strikes') or 0) >= strikes:
+            closed += 1
+        else:
+            open_ += 1
+    return open_, closed

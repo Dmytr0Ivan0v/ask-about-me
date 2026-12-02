@@ -8,7 +8,7 @@ Source of [ask.devspace.pp.ua](https://ask.devspace.pp.ua): a RAG assistant that
 2. Guard: invisible characters are stripped, fake chat markup is refused. OpenAI Moderation and a classifier run in parallel; off-topic questions and prompt injection get one refusal, three attacks close the chat. The classifier also turns the question into a standalone search query in Ukrainian.
 3. Search: `intfloat/multilingual-e5-small` (FastEmbed, ONNX on CPU) embeds the query, Qdrant returns the 3 closest sections.
 4. Answer: `gpt-6-luna` without reasoning, from those sections and the last 5 question-answer pairs, streamed over SSE. A random marker in the instructions catches a leak, and such an answer is replaced.
-5. Storage: the chat lives in Redis for 30 minutes of inactivity; questions stay in PostgreSQL for 30 days, without IP.
+5. Storage: the chat lives in Redis for 30 minutes of inactivity; questions stay in PostgreSQL for 30 days, without IP. Daily totals (numbers only) are kept after that.
 
 `openai`, `qdrant-client` and `fastembed` directly, no LangChain. The model has no tools.
 
@@ -18,10 +18,14 @@ Source of [ask.devspace.pp.ua](https://ask.devspace.pp.ua): a RAG assistant that
 - `GET /api/session` - questions left and the history, to restore the chat after a reload; 204 without a session.
 - `POST /api/ask` `{question, lang}` - SSE: `delta` text parts, then `done` with questions left; `replace` before `done` if the answer leaked. Refusals come before the stream as `{detail}` with 400/401/403/429/503.
 
+## Admin
+
+`/admin/` is for me only: the journal with filters and whole conversations, questions and spending per day, search scores. Cloudflare Access stands in front of it (`deploy/cloudflare.md`), and the API checks the Access token on every `/admin/api/` request. `make api` opens it locally without Access.
+
 ## Layout
 
 - `api/` - FastAPI, settings in `api/config.yaml`, migrations in `api/migrations/`, evals in `api/evals/`.
-- `site/` - Astro pages with one Svelte island, the chat; Playwright tests in `site/e2e/` with the API mocked.
+- `site/` - Astro pages with Svelte islands for the chat and the admin; Playwright tests in `site/e2e/` with the API mocked.
 - `deploy/` - Dockerfiles, nginx configs, compose for dev and prod, Cloudflare notes; secrets in `deploy/.env`.
 - `knowledge/` - the knowledge base, kept out of git.
 
@@ -50,14 +54,14 @@ Markdown files in `knowledge/`, in Ukrainian (the classifier writes search queri
 Needs Docker, uv and Node 24.
 
 ```bash
-cp deploy/.env.example deploy/.env   # OPENAI_API_KEY, test Turnstile keys from the comment, any passwords
+cp deploy/.env.example deploy/.env   # OPENAI_API_KEY, test Turnstile keys from the comment, any passwords and Access values
 make install   # uv sync, npm ci
 make infra     # qdrant, redis, postgres
 make migrate   # journal tables
 make model     # embedding model into models/
 make index     # knowledge/ -> qdrant
-make api       # http://127.0.0.1:8041
-make site      # http://127.0.0.1:4323, /api -> make api
+make api       # http://127.0.0.1:8041, the admin without Access
+make site      # http://127.0.0.1:4323, /api and /admin/api -> make api
 make test      # pytest, vitest
 make check     # astro check, svelte-check
 make e2e       # build, then Playwright

@@ -55,6 +55,7 @@ class Config:
     guard: Guard
     limits: Limits
     journal_days: int
+    monthly_limit_usd: float     # set in the OpenAI project, shown in the admin
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -72,4 +73,5 @@ def load_config(path: Path | None = None) -> Config:
         guard=Guard(**raw['guard']),
         limits=Limits(**raw['limits']),
         journal_days=raw['journal']['retention_days'],
+        monthly_limit_usd=raw['admin']['openai_monthly_limit_usd'],
     )

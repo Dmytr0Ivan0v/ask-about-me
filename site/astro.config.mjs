@@ -38,6 +38,6 @@ export default defineConfig({
     // the secrets file of the API holds the site key too; only the schema variables reach the pages
     envDir: '../deploy',
     // make api serves FastAPI on 8041; in production nginx routes /api the same way
-    server: { proxy: { '/api': 'http://127.0.0.1:8041' } },
+    server: { proxy: { '/api': 'http://127.0.0.1:8041', '/admin/api': 'http://127.0.0.1:8041' } },
   },
 });

@@ -1,0 +1,8 @@
+---
+import Admin from '../../components/admin/Admin.svelte';
+import Base from '../../layouts/Base.astro';
+---
+
+<Base title="Admin · Ask about me" description="Questions, answers and spending of the assistant." robots="noindex, nofollow">
+  <Admin client:only="svelte" />
+</Base>
