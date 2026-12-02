@@ -22,11 +22,11 @@ The zone `devspace.pp.ua` is shared with the portfolio and other projects: SSL/T
 
 ## Access (admin)
 
-- Zero Trust, Free plan: pick a team name; the team domain is `https://<team>.cloudflareaccess.com`.
-- Integrations > Identity providers > Add > One-time PIN: a code by email, nothing else to set up.
-- Access controls > Applications > Add > Self-hosted: hostname `ask.devspace.pp.ua`, path `admin/*`, One-time PIN as the only login method. Policy: Allow, Include > Emails > the owner's address.
-- The application's AUD tag (Additional settings) -> `ACCESS_AUD`, the team domain -> `ACCESS_TEAM_DOMAIN` in `deploy/.env`. The API won't start without them.
-- After the deploy: `/` opens without a login, `/admin/` asks for the code, and `curl -i https://ask.devspace.pp.ua/admin/api/stats` gets a redirect to the login page, never JSON.
+- Zero Trust: pick a team name and the Free plan (it asks for payment details but charges nothing). The team domain, `https://<team>.cloudflareaccess.com`, is under Zero Trust > Settings.
+- Integrations > Identity providers > Add new identity provider > One-time PIN: a code by email.
+- Access controls > Applications > Create new application > Self-hosted and private. Public hostname: subdomain `ask`, domain `devspace.pp.ua`, path `admin`. Login method: One-time PIN only, with Apply instant authentication. Policy: Allow, Include > Emails > the owner's address. Session duration 24 hours.
+- Application Audience (AUD) Tag (the application's Additional settings) -> `ACCESS_AUD`, the team domain -> `ACCESS_TEAM_DOMAIN` in `deploy/.env`. The API won't start without them.
+- After the deploy, `/` answers 200, while `/admin`, `/admin/` and `/admin/api/stats` redirect to `<team>.cloudflareaccess.com`.
 
 ## Speed and caching
 

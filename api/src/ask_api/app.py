@@ -17,7 +17,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.concurrency import run_in_threadpool
 
-from ask_api import access, admin, guard, journal, limits, retrieval, sessions, stats, turnstile
+from ask_api import access, admin, db, guard, journal, limits, models, retrieval, sessions, stats, turnstile
 from ask_api.config import Config, load_config
 from ask_api.embeddings import load_encoder
 from ask_api.reply import Outcome, reply
@@ -31,7 +31,7 @@ class Resources:
     encoder: Any                 # embeddings.Encoder; a stub in tests
     qdrant: Any
     redis: Redis
-    journal: AsyncEngine
+    db: AsyncEngine
     openai: AsyncOpenAI
     http: httpx2.AsyncClient
     ip_salt: str
@@ -47,7 +47,7 @@ async def open_resources(config: Config) -> Resources:
         qdrant=retrieval.connect(),
         # passwords come separately, not inside the URLs
         redis=Redis.from_url(os.environ['REDIS_URL'], password=os.environ['REDIS_PASSWORD'], decode_responses=True),
-        journal=journal.connect(),
+        db=db.connect(),
         openai=AsyncOpenAI(),
         http=httpx2.AsyncClient(),
         ip_salt=os.environ['IP_SALT'],
@@ -59,7 +59,7 @@ async def open_resources(config: Config) -> Resources:
 async def close_resources(res: Resources) -> None:
     await res.qdrant.close()
     await res.redis.aclose()
-    await res.journal.dispose()
+    await res.db.dispose()
     await res.openai.close()
     await res.http.aclose()
 
@@ -75,7 +75,7 @@ async def lifespan(app: FastAPI):
     app.state.res = res
     scheduler = AsyncIOScheduler(timezone=UTC)
     # at start, then nightly; a failed run is logged and the next one still comes
-    scheduler.add_job(nightly, 'cron', hour=3, args=[res.journal, res.config.journal_days],
+    scheduler.add_job(nightly, 'cron', hour=3, args=[res.db, res.config.journal_days],
                       next_run_time=datetime.now(UTC), misfire_grace_time=3600, coalesce=True)
     scheduler.start()
     yield
@@ -179,7 +179,7 @@ async def ask(a: Annotated[Admitted, Depends(admit)]) -> AsyncIterable[ServerSen
         # refused questions stay out of the history the model sees
         await sessions.remember(res.redis, a.session.sid, a.question, outcome.text, lim.history_pairs,
                                 lim.session_ttl_minutes * 60)
-    await journal.write(res.journal, journal.Question(
+    await journal.write(res.db, models.Question(
         session=journal.session_key(a.session.sid), lang=a.lang, question=a.question,
         search_query=outcome.query, answer=outcome.text, top_score=outcome.top_score, verdict=outcome.verdict,
         input_tokens=sum(u.input_tokens for u in outcome.usage),

@@ -2,11 +2,16 @@
   import { onMount } from 'svelte';
   import { SignedOut } from '../../lib/admin';
   import Journal from './Journal.svelte';
+  import Knowledge from './Knowledge.svelte';
   import Overview from './Overview.svelte';
+  import Search from './Search.svelte';
 
-  type Tab = 'overview' | 'journal';
+  const TABS = ['overview', 'journal', 'knowledge', 'search'] as const;
+  type Tab = (typeof TABS)[number];
 
   let tab = $state<Tab>('overview');
+  // '#knowledge:skills%23Мій%20стек' opens that section
+  let focus = $state<string | null>(null);
   let problem = $state<string | null>(null);
 
   function fail(err: unknown): void {
@@ -18,7 +23,9 @@
 
   // the tab lives in the address, so a reload keeps it
   function sync(): void {
-    tab = location.hash === '#journal' ? 'journal' : 'overview';
+    const [name = '', target] = location.hash.slice(1).split(':');
+    tab = TABS.find((t) => t === name) ?? 'overview';
+    focus = target ? decodeURIComponent(target) : null;
   }
 
   onMount(() => {
@@ -32,8 +39,9 @@
   <div class="wrap">
     <p class="brand mono"><a href="/">ask-about-me</a><span>/admin</span></p>
     <nav>
-      <a href="#overview" aria-current={tab === 'overview' ? 'page' : undefined}>Overview</a>
-      <a href="#journal" aria-current={tab === 'journal' ? 'page' : undefined}>Journal</a>
+      {#each TABS as t (t)}
+        <a href="#{t}" aria-current={tab === t ? 'page' : undefined}>{t[0]?.toUpperCase()}{t.slice(1)}</a>
+      {/each}
     </nav>
   </div>
 </header>
@@ -44,8 +52,12 @@
   {/if}
   {#if tab === 'overview'}
     <Overview {fail} />
-  {:else}
+  {:else if tab === 'journal'}
     <Journal {fail} />
+  {:else if tab === 'knowledge'}
+    {#key focus}<Knowledge {fail} {focus} />{/key}
+  {:else}
+    <Search {fail} />
   {/if}
 </main>
 

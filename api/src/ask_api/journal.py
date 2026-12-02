@@ -1,57 +1,12 @@
 """journal: asked questions -> PostgreSQL, kept for a limited number of days, and daily totals kept for good."""
 
 import hashlib
-import os
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import REAL, BigInteger, DateTime, Identity, Numeric, Text, delete, func, or_, select
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-
-class Base(DeclarativeBase):
-    type_annotation_map = {str: Text}
-
-
-class Question(Base):
-    __tablename__ = 'questions'
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
-    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
-    session: Mapped[str]                 # see session_key
-    lang: Mapped[str]                    # of the interface, not of the question
-    question: Mapped[str]
-    search_query: Mapped[str | None]     # the question as triage rewrote it; None if refused before search
-    answer: Mapped[str]
-    top_score: Mapped[float | None] = mapped_column(REAL)    # None when nothing was found
-    verdict: Mapped[str]                 # see reply.Outcome
-    input_tokens: Mapped[int]
-    output_tokens: Mapped[int]
-    cost_usd: Mapped[float] = mapped_column(Numeric(10, 6, asdecimal=False))
-
-
-class Day(Base):
-    # numbers only, no texts: these stay after the questions are purged
-    __tablename__ = 'days'
-
-    day: Mapped[date] = mapped_column(primary_key=True)     # UTC
-    questions: Mapped[int]
-    sessions: Mapped[int]
-    verdicts: Mapped[dict[str, int]] = mapped_column(JSONB)  # {'answered': 12, 'offtopic': 1}
-    cost_usd: Mapped[float] = mapped_column(Numeric(10, 6, asdecimal=False))
-
-
-def connect() -> AsyncEngine:
-    # the password comes separately, not inside the URL
-    url = make_url(os.environ['DATABASE_URL']).set(
-        drivername='postgresql+asyncpg',
-        username=os.environ['POSTGRES_USER'],
-        password=os.environ['POSTGRES_PASSWORD'],
-        database=os.environ['POSTGRES_DB'],
-    )
-    return create_async_engine(url, pool_size=4, max_overflow=0)
+from ask_api.models import Day, Question
 
 
 def session_key(sid: str) -> str:

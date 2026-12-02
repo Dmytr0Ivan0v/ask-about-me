@@ -20,18 +20,20 @@ Source of [ask.devspace.pp.ua](https://ask.devspace.pp.ua): a RAG assistant that
 
 ## Admin
 
-`/admin/` is for me only: the journal with filters and whole conversations, questions and spending per day, search scores. Cloudflare Access stands in front of it (`deploy/cloudflare.md`), and the API checks the Access token on every `/admin/api/` request. `make api` opens it locally without Access.
+`/admin/` is for me only: the journal with filters and whole conversations, questions and spending per day, the knowledge base editor with version history and a markdown export, and a search sandbox. Cloudflare Access stands in front of it (`deploy/cloudflare.md`), and the API checks the Access token on every `/admin/api/` request. `make api` opens it locally without Access.
 
 ## Layout
 
 - `api/` - FastAPI, settings in `api/config.yaml`, migrations in `api/migrations/`, evals in `api/evals/`.
 - `site/` - Astro pages with Svelte islands for the chat and the admin; Playwright tests in `site/e2e/` with the API mocked.
 - `deploy/` - Dockerfiles, nginx configs, compose for dev and prod, Cloudflare notes; secrets in `deploy/.env`.
-- `knowledge/` - the knowledge base, kept out of git.
+- `knowledge/` - markdown for the first import and for `make eval`, kept out of git.
 
 ## Knowledge base
 
-Markdown files in `knowledge/`, in Ukrainian (the classifier writes search queries in Ukrainian), in the first person:
+It lives in PostgreSQL and is edited in the admin; saving a section re-embeds only that section. On the first start, when the base is empty, `index` imports the markdown files from `knowledge/`; after that they are not read. Export in the admin gives the same files back, for a backup and for `make eval`.
+
+The text is in Ukrainian (the classifier writes search queries in Ukrainian), in the first person:
 
 ```markdown
 # Технічні навички
@@ -59,7 +61,7 @@ make install   # uv sync, npm ci
 make infra     # qdrant, redis, postgres
 make migrate   # journal tables
 make model     # embedding model into models/
-make index     # knowledge/ -> qdrant
+make index     # knowledge/ -> postgres on the first run, postgres -> qdrant
 make api       # http://127.0.0.1:8041, the admin without Access
 make site      # http://127.0.0.1:4323, /api and /admin/api -> make api
 make test      # pytest, vitest
@@ -70,10 +72,8 @@ make e2e       # build, then Playwright
 ## Production
 
 ```bash
-# on the server, in the checkout: deploy/.env with real keys, knowledge/ copied into the checkout
+# on the server, in the checkout: deploy/.env with real keys, knowledge/ copied into the checkout for the first start
 git pull && make prod   # docker compose -f deploy/docker-compose.prod.yml up -d --build
 ```
 
-After editing the knowledge base, copy `knowledge/` to the server again and run `make prod`: the index is rebuilt on every start.
-
-One-shot services run first: `index` downloads the embedding model on the first start and rebuilds the index from `knowledge/` on every start, `migrate` applies the migrations. Only `web` (nginx: static build and `/api`) is published, on `127.0.0.1:8040`. The host nginx holds the domain and TLS and answers 403 to anything not from Cloudflare (`deploy/host-nginx.conf.example`, `deploy/cloudflare.conf`). Every container has a memory cap; `api`, `web` and `redis` are read-only, and the API runs as a non-root user without capabilities.
+One-shot services run first: `migrate` applies the migrations, `index` downloads the embedding model on the first start and rebuilds the index from PostgreSQL on every start. Only `web` (nginx: static build and `/api`) is published, on `127.0.0.1:8040`. The host nginx holds the domain and TLS and answers 403 to anything not from Cloudflare (`deploy/host-nginx.conf.example`, `deploy/cloudflare.conf`). Every container has a memory cap; `api`, `web` and `redis` are read-only, and the API runs as a non-root user without capabilities.

@@ -13,7 +13,8 @@ from ask_api import app as app_module
 from ask_api.config import load_config
 from ask_api.retrieval import Hit
 
-HIT = Hit('experience#Місце роботи', 'Досвід роботи', 'Місце роботи', 'Працюю в BeFund.', 0.82)
+HIT = Hit('experience#Місце роботи', 'Досвід роботи', 'Місце роботи', 'Працюю в BeFund.',
+          'Досвід роботи. Місце роботи\nПрацюю в BeFund.', 0.82)
 
 
 def usage(fresh, cached, output):
@@ -101,7 +102,7 @@ def env(monkeypatch):
         encoder=encoder,
         qdrant=None,
         redis=fakeredis.FakeAsyncRedis(decode_responses=True),
-        journal=SimpleNamespace(rows=[]),
+        db=SimpleNamespace(rows=[]),
         openai=FakeOpenAI(),
         http=httpx2.AsyncClient(transport=httpx2.MockTransport(outside)),
         ip_salt='salt',
