@@ -8,6 +8,7 @@ deploy/.env
 api/.venv/
 api/evals/
 api/tests/
+api/dev.py
 api/.pytest_cache/
 **/__pycache__/
 

@@ -7,9 +7,10 @@ interface Props {
   title: string;
   description: string;
   alternates?: { lang: string; path: string }[];
+  robots?: string;
 }
 
-const { title, description, alternates = [] } = Astro.props;
+const { title, description, alternates = [], robots } = Astro.props;
 const lang = Astro.currentLocale ?? 'en';
 const abs = (path: string) => new URL(path, Astro.site).href;
 const canonical = abs(Astro.url.pathname);
@@ -22,6 +23,7 @@ const canonical = abs(Astro.url.pathname);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {robots && <meta name="robots" content={robots} />}
     <meta name="theme-color" content="#0a0e13" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={canonical} />

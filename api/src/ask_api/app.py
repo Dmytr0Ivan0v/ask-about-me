@@ -1,4 +1,4 @@
-"""app: HTTP routes of the assistant API under /api."""
+"""app: HTTP routes of the assistant API under /api, and the admin ones."""
 
 import os
 from collections.abc import AsyncIterable
@@ -17,7 +17,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.concurrency import run_in_threadpool
 
-from ask_api import guard, journal, limits, retrieval, sessions, turnstile
+from ask_api import access, admin, guard, journal, limits, retrieval, sessions, stats, turnstile
 from ask_api.config import Config, load_config
 from ask_api.embeddings import load_encoder
 from ask_api.reply import Outcome, reply
@@ -36,6 +36,7 @@ class Resources:
     http: httpx2.AsyncClient
     ip_salt: str
     turnstile_secret: str
+    access: access.Access
 
 
 async def open_resources(config: Config) -> Resources:
@@ -51,6 +52,7 @@ async def open_resources(config: Config) -> Resources:
         http=httpx2.AsyncClient(),
         ip_salt=os.environ['IP_SALT'],
         turnstile_secret=os.environ['TURNSTILE_SECRET'],
+        access=access.Access(os.environ['ACCESS_TEAM_DOMAIN'], os.environ['ACCESS_AUD']),
     )
 
 
@@ -62,13 +64,18 @@ async def close_resources(res: Resources) -> None:
     await res.http.aclose()
 
 
+async def nightly(engine: AsyncEngine, days: int) -> None:
+    await stats.roll_up(engine)
+    await journal.purge(engine, days)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     res = await open_resources(load_config())
     app.state.res = res
     scheduler = AsyncIOScheduler(timezone=UTC)
     # at start, then nightly; a failed run is logged and the next one still comes
-    scheduler.add_job(journal.purge, 'cron', hour=3, args=[res.journal, res.config.journal_days],
+    scheduler.add_job(nightly, 'cron', hour=3, args=[res.journal, res.config.journal_days],
                       next_run_time=datetime.now(UTC), misfire_grace_time=3600, coalesce=True)
     scheduler.start()
     yield
@@ -78,6 +85,7 @@ async def lifespan(app: FastAPI):
 
 # no /docs: the API serves the site only
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(admin.router)
 
 
 class NewSession(BaseModel):

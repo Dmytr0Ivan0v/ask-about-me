@@ -26,8 +26,9 @@ migrate:
 migration:
 	cd api && uv run --env-file ../deploy/.env alembic revision --autogenerate -m '$(m)'
 
+# the admin is open here: dev.py skips the Cloudflare Access check
 api:
-	cd api && uv run --env-file ../deploy/.env uvicorn ask_api.app:app --reload --port 8041
+	cd api && uv run --env-file ../deploy/.env uvicorn dev:app --reload --port 8041
 
 # http://127.0.0.1:4323; /api goes to make api
 site:
